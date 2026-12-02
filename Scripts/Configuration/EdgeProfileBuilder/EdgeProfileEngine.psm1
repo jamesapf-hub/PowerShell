@@ -332,7 +332,8 @@ function New-EdgeProfileShortcut {
         [Parameter(Mandatory = $true)][bool]$IsolatedMode,
         [Parameter(Mandatory = $true)][int]$ProfileIndex,
         [Parameter(Mandatory = $true)][bool]$UseInPrivate,
-        [Parameter(Mandatory = $true)][bool]$CopyToDesktop
+        [Parameter(Mandatory = $true)][bool]$CopyToDesktop,
+        [Parameter(Mandatory = $false)][string]$StartupUrl = ''
     )
 
     $shortcutsDir = Join-Path -Path $OutputRoot -ChildPath 'Shortcuts'
@@ -348,15 +349,24 @@ function New-EdgeProfileShortcut {
     $finalIcoPath = Join-Path -Path $convertedDir -ChildPath "$SafeSlug.ico"
     $convertedFromImage = ConvertTo-IconFile -SourcePath $SourceIconPath -DestinationIcoPath $finalIcoPath
 
+    $normalizedUrl = ''
+    if (-not [string]::IsNullOrWhiteSpace($StartupUrl)) {
+        $normalizedUrl = ($StartupUrl -replace '["'']', '').Trim()
+        if (-not [string]::IsNullOrWhiteSpace($normalizedUrl) -and -not ($normalizedUrl -match '^(?i)(https?|edge|about):')) {
+            $normalizedUrl = "https://$normalizedUrl"
+        }
+    }
+    $startupArg = if (-not [string]::IsNullOrWhiteSpace($normalizedUrl)) { " `"$normalizedUrl`"" } else { '' }
+
     $inPrivateFlag = if ($UseInPrivate) { ' --inprivate' } else { '' }
     if ($IsolatedMode) {
         $instanceDir = Join-Path -Path $profilesDir -ChildPath "Edge_$SafeSlug"
         if (-not (Test-Path -Path $instanceDir)) {
             New-Item -Path $instanceDir -ItemType Directory -Force | Out-Null
         }
-        $edgeArgs = "--user-data-dir=`"$instanceDir`"$inPrivateFlag --no-first-run --no-default-browser-check"
+        $edgeArgs = "--user-data-dir=`"$instanceDir`"$inPrivateFlag --no-first-run --no-default-browser-check$startupArg"
     } else {
-        $edgeArgs = "--profile-directory=`"Profile $ProfileIndex`"$inPrivateFlag"
+        $edgeArgs = "--profile-directory=`"Profile $ProfileIndex`"$inPrivateFlag$startupArg"
     }
 
     $invalidFileChars = [System.IO.Path]::GetInvalidFileNameChars() -join ''
@@ -401,6 +411,7 @@ function New-EdgeProfileShortcut {
         ShortcutPath       = $shortcutPath
         IconPath           = $finalIcoPath
         AppId              = $uniqueAppId
+        StartupUrl         = $normalizedUrl
         ConvertedFromImage = $convertedFromImage
     }
 }

@@ -126,6 +126,18 @@
             <Setter Property="Padding" Value="20,9"/>
         </Style>
 
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+
+        <Style x:Key="IconConfirmButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Background" Value="{DynamicResource BrushAccentTint}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccentBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccent}"/>
+        </Style>
+
         <Style x:Key="CardImageButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -354,6 +366,35 @@
                     <StackPanel Orientation="Horizontal">
                         <CheckBox x:Name="ChkInPrivate" IsChecked="True" Content="Launch in InPrivate (--inprivate)" Margin="0,0,18,0"/>
                         <CheckBox x:Name="ChkDesktop" IsChecked="False" Content="Also copy shortcuts to Desktop"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0" VerticalAlignment="Center">
+                        <CheckBox x:Name="ChkStartupUrl" IsChecked="True" Content="Open tab:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <StackPanel x:Name="PnlStartupUrlView" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="BdrStartupUrlBadge" Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushCardBorder}"
+                                    BorderThickness="1" CornerRadius="5" Padding="8,3" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    ToolTip="Startup tab opened when launching this shortcut (double-click or use edit button to change)">
+                                <TextBlock x:Name="TxtStartupUrlDisplay" Text="https://www.google.com"
+                                           FontFamily="Cascadia Mono, Consolas" FontSize="11.5"
+                                           Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center"/>
+                            </Border>
+                            <Button x:Name="BtnEditStartupUrl" Style="{StaticResource IconButton}" ToolTip="Edit startup tab URL">
+                                <Path Data="M 10.5,2.5 L 13.5,5.5 L 5,14 L 2,14 L 2,11 Z M 9,4 L 12,7"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel x:Name="PnlStartupUrlEdit" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
+                            <TextBox x:Name="TxtStartupUrl" Width="230" Height="26" Padding="7,2" Margin="0,0,6,0"
+                                     VerticalContentAlignment="Center" FontFamily="Cascadia Mono, Consolas" FontSize="11.5"
+                                     Text="https://www.google.com" ToolTip="Enter startup URL (Enter to save, Esc to cancel)"/>
+                            <Button x:Name="BtnSaveStartupUrl" Style="{StaticResource IconConfirmButton}" ToolTip="Save startup tab URL">
+                                <Path Data="M 2,7.5 L 5.5,11 L 12,3.5"
+                                      Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
 

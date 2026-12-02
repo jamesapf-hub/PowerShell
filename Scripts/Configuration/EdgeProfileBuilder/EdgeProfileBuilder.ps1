@@ -525,6 +525,14 @@ function Show-EdgeProfileBuilderGui {
     $rbIsolated = $window.FindName('RbIsolated')
     $chkInPrivate = $window.FindName('ChkInPrivate')
     $chkDesktop = $window.FindName('ChkDesktop')
+    $chkStartupUrl = $window.FindName('ChkStartupUrl')
+    $pnlStartupUrlView = $window.FindName('PnlStartupUrlView')
+    $bdrStartupUrlBadge = $window.FindName('BdrStartupUrlBadge')
+    $txtStartupUrlDisplay = $window.FindName('TxtStartupUrlDisplay')
+    $btnEditStartupUrl = $window.FindName('BtnEditStartupUrl')
+    $pnlStartupUrlEdit = $window.FindName('PnlStartupUrlEdit')
+    $txtStartupUrl = $window.FindName('TxtStartupUrl')
+    $btnSaveStartupUrl = $window.FindName('BtnSaveStartupUrl')
     $txtOutputRoot = $window.FindName('TxtOutputRoot')
     $btnBrowseOutput = $window.FindName('BtnBrowseOutput')
     $txtLog = $window.FindName('TxtLog')
@@ -722,6 +730,80 @@ function Show-EdgeProfileBuilderGui {
         & $updateSummary
     })
 
+    $Script:StartupUrlValue = 'https://www.google.com'
+
+    $formatStartupUrl = {
+        param([string]$RawUrl)
+        $clean = ($RawUrl -replace '["'']', '').Trim()
+        if ([string]::IsNullOrWhiteSpace($clean)) {
+            return 'https://www.google.com'
+        }
+        if (-not ($clean -match '^(?i)(https?|edge|about):')) {
+            $clean = "https://$clean"
+        }
+        return $clean
+    }
+
+    $enterStartupUrlEdit = {
+        if (-not $chkStartupUrl.IsChecked) { return }
+        $txtStartupUrl.Text = $Script:StartupUrlValue
+        $pnlStartupUrlView.Visibility = [System.Windows.Visibility]::Collapsed
+        $pnlStartupUrlEdit.Visibility = [System.Windows.Visibility]::Visible
+        [void]$txtStartupUrl.Focus()
+        $txtStartupUrl.SelectAll()
+    }
+
+    $commitStartupUrlEdit = {
+        param([bool]$LogChange = $false)
+        $normalized = & $formatStartupUrl $txtStartupUrl.Text
+        $changed = ($normalized -ne $Script:StartupUrlValue)
+        $Script:StartupUrlValue = $normalized
+        $txtStartupUrlDisplay.Text = $normalized
+        $txtStartupUrl.Text = $normalized
+        $pnlStartupUrlEdit.Visibility = [System.Windows.Visibility]::Collapsed
+        $pnlStartupUrlView.Visibility = [System.Windows.Visibility]::Visible
+        if ($LogChange -and $changed) {
+            Write-ToolLog -Message "Startup tab URL updated to '$normalized'." -Level INFO
+        }
+    }
+
+    $syncStartupUrlEnabled = {
+        $enabled = [bool]$chkStartupUrl.IsChecked
+        $pnlStartupUrlView.IsEnabled = $enabled
+        $pnlStartupUrlView.Opacity = if ($enabled) { 1.0 } else { 0.45 }
+        $pnlStartupUrlEdit.IsEnabled = $enabled
+        if (-not $enabled -and $pnlStartupUrlEdit.Visibility -eq [System.Windows.Visibility]::Visible) {
+            & $commitStartupUrlEdit $false
+        }
+    }
+
+    $chkStartupUrl.Add_Checked({ & $syncStartupUrlEnabled })
+    $chkStartupUrl.Add_Unchecked({ & $syncStartupUrlEnabled })
+    $btnEditStartupUrl.Add_Click({ & $enterStartupUrlEdit })
+    $bdrStartupUrlBadge.Add_MouseLeftButtonDown({
+        param($sender, $e)
+        if ($e.ClickCount -eq 2) { & $enterStartupUrlEdit }
+    })
+    $btnSaveStartupUrl.Add_Click({ & $commitStartupUrlEdit $true })
+    $txtStartupUrl.Add_KeyDown({
+        param($sender, $e)
+        if ($e.Key -eq [System.Windows.Input.Key]::Enter) {
+            & $commitStartupUrlEdit $true
+            $e.Handled = $true
+        } elseif ($e.Key -eq [System.Windows.Input.Key]::Escape) {
+            $txtStartupUrl.Text = $Script:StartupUrlValue
+            $pnlStartupUrlEdit.Visibility = [System.Windows.Visibility]::Collapsed
+            $pnlStartupUrlView.Visibility = [System.Windows.Visibility]::Visible
+            $e.Handled = $true
+        }
+    })
+    $txtStartupUrl.Add_LostKeyboardFocus({
+        if (-not $btnSaveStartupUrl.IsMouseOver) {
+            & $commitStartupUrlEdit $true
+        }
+    })
+    & $syncStartupUrlEnabled
+
     $dropZoneBorder.Add_DragOver({
         param($sender, $e)
         if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
@@ -829,6 +911,11 @@ function Show-EdgeProfileBuilderGui {
                     Write-ToolLog -Message "Duplicate name adjusted to '$displayName' [$finalSlug]." -Level WARN
                 }
 
+                if ($pnlStartupUrlEdit.Visibility -eq [System.Windows.Visibility]::Visible) {
+                    & $commitStartupUrlEdit $true
+                }
+                $effectiveStartupUrl = if ($chkStartupUrl.IsChecked) { $Script:StartupUrlValue } else { '' }
+
                 $result = New-EdgeProfileShortcut `
                     -EdgeExe $edgeExe `
                     -ProfileName $displayName `
@@ -838,12 +925,14 @@ function Show-EdgeProfileBuilderGui {
                     -IsolatedMode ([bool]$rbIsolated.IsChecked) `
                     -ProfileIndex $profileIdx `
                     -UseInPrivate ([bool]$chkInPrivate.IsChecked) `
-                    -CopyToDesktop ([bool]$chkDesktop.IsChecked)
+                    -CopyToDesktop ([bool]$chkDesktop.IsChecked) `
+                    -StartupUrl $effectiveStartupUrl
 
                 if ($result.ConvertedFromImage) {
                     Write-ToolLog -Message "Converted '$($card.FileName)' -> '$($result.IconPath | Split-Path -Leaf)' (multi-size ICO)." -Level INFO
                 }
-                Write-ToolLog -Message "Created '$($result.ShortcutPath | Split-Path -Leaf)' [AppID: $($result.AppId)]" -Level SUCCESS
+                $urlNote = if (-not [string]::IsNullOrWhiteSpace($result.StartupUrl)) { " [Tab: $($result.StartupUrl)]" } else { '' }
+                Write-ToolLog -Message "Created '$($result.ShortcutPath | Split-Path -Leaf)' [AppID: $($result.AppId)]$urlNote" -Level SUCCESS
                 $createdCount++
                 $profileIdx++
             }
