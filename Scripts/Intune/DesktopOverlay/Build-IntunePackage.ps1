@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Builds the .intunewim Win32 Package for Microsoft Intune Deployment
+    Builds the .intunewin Win32 Package for Microsoft Intune Deployment
 .DESCRIPTION
     Downloads IntuneWinAppUtil.exe from Microsoft if missing, packages the src folder,
-    and produces the output .intunewim file ready for Intune portal upload.
+    and produces the output .intunewin file ready for Intune portal upload.
 #>
 
 $ErrorActionPreference = "Stop"
@@ -19,29 +19,48 @@ if ([string]::IsNullOrEmpty($WorkspaceRoot)) {
 }
 $SrcFolder     = Join-Path -Path $WorkspaceRoot -ChildPath "src"
 $OutputDir     = Join-Path -Path $WorkspaceRoot -ChildPath "output"
-$ToolPath      = Join-Path -Path $WorkspaceRoot -ChildPath "IntuneWinAppUtil.exe"
+$LocalToolPath = Join-Path -Path $WorkspaceRoot -ChildPath "IntuneWinAppUtil.exe"
+$CacheToolDir  = Join-Path -Path $env:LOCALAPPDATA -ChildPath "IntuneWinAppUtil"
+$CacheToolPath = Join-Path -Path $CacheToolDir -ChildPath "IntuneWinAppUtil.exe"
 
 Write-Host "=== IT Support Overlay Intune Package Builder ===" -ForegroundColor Cyan
 
-# 1. Download IntuneWinAppUtil.exe if needed
-if (-not (Test-Path -Path $ToolPath)) {
+# 1. Resolve or download IntuneWinAppUtil.exe
+$ToolPath = $null
+if (Test-Path -Path $LocalToolPath -PathType Leaf) {
+    $ToolPath = $LocalToolPath
+    Write-Host "Found IntuneWinAppUtil.exe at $ToolPath" -ForegroundColor Green
+} elseif (Test-Path -Path $CacheToolPath -PathType Leaf) {
+    $ToolPath = $CacheToolPath
+    Write-Host "Found cached IntuneWinAppUtil.exe at $ToolPath" -ForegroundColor Green
+} else {
+    $cmdTool = Get-Command -Name "IntuneWinAppUtil.exe" -ErrorAction SilentlyContinue
+    if ($cmdTool -and $cmdTool.Source) {
+        $ToolPath = $cmdTool.Source
+        Write-Host "Found IntuneWinAppUtil.exe on PATH at $ToolPath" -ForegroundColor Green
+    }
+}
+
+if (-not $ToolPath) {
     Write-Host "IntuneWinAppUtil.exe not found locally. Downloading from Microsoft GitHub..." -ForegroundColor Yellow
     $DownloadUrl = "https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool/raw/master/IntuneWinAppUtil.exe"
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $DownloadUrl -OutFile $ToolPath -UseBasicParsing
-        $sig = Get-AuthenticodeSignature -FilePath $ToolPath -ErrorAction Stop
+        if (-not (Test-Path -Path $CacheToolDir)) {
+            $null = New-Item -Path $CacheToolDir -ItemType Directory -Force -ErrorAction Stop
+        }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $DownloadUrl -OutFile $CacheToolPath -UseBasicParsing -ErrorAction Stop
+        $sig = Get-AuthenticodeSignature -FilePath $CacheToolPath -ErrorAction Stop
         if ($sig.Status -ne 'Valid') {
-            try { Remove-Item $ToolPath -Force -ErrorAction Stop } catch {}
+            try { Remove-Item -Path $CacheToolPath -Force -ErrorAction Stop } catch {}
             throw "Authenticode signature check failed for IntuneWinAppUtil.exe ($($sig.Status))"
         }
-        Write-Host "Successfully downloaded IntuneWinAppUtil.exe" -ForegroundColor Green
+        $ToolPath = $CacheToolPath
+        Write-Host "Successfully downloaded and verified IntuneWinAppUtil.exe" -ForegroundColor Green
     } catch {
         Write-Error "Failed to download IntuneWinAppUtil.exe: $_"
         exit 1
     }
-} else {
-    Write-Host "Found IntuneWinAppUtil.exe at $ToolPath" -ForegroundColor Green
 }
 
 # 2. Ensure Output Directory exists
@@ -50,7 +69,7 @@ if (-not (Test-Path -Path $OutputDir)) {
 }
 
 # 3. Execute IntuneWinAppUtil.exe
-Write-Host "Packaging source directory ($SrcFolder) into .intunewim file..." -ForegroundColor Cyan
+Write-Host "Packaging source directory ($SrcFolder) into .intunewin file..." -ForegroundColor Cyan
 
 $SetupFile = "Install-ITOverlay.ps1"
 $ProcessInfo = New-Object System.Diagnostics.ProcessStartInfo
@@ -67,9 +86,9 @@ $Process.WaitForExit()
 
 if ($Process.ExitCode -eq 0) {
     Write-Host "Package creation successful!" -ForegroundColor Green
-    $IntuneWimFile = Get-ChildItem -Path $OutputDir -Filter "*.intunewim" | Select-Object -First 1
-    if ($IntuneWimFile) {
-        Write-Host "Generated Intune Package: $($IntuneWimFile.FullName) ($([math]::Round($IntuneWimFile.Length / 1KB, 2)) KB)" -ForegroundColor Green
+    $IntuneWinFile = Get-ChildItem -Path $OutputDir -Filter "*.intunewin" | Select-Object -First 1
+    if ($IntuneWinFile) {
+        Write-Host "Generated Intune Package: $($IntuneWinFile.FullName) ($([math]::Round($IntuneWinFile.Length / 1KB, 2)) KB)" -ForegroundColor Green
     }
 
     # Copy Custom Intune Detection Script to Output Directory
@@ -88,13 +107,13 @@ if ($Process.ExitCode -eq 0) {
     $OverlayVersion = "1.0.0"
     if (Test-Path -Path $OverlayScriptPath) {
         $ovRaw = try { Get-Content -Path $OverlayScriptPath -Raw -ErrorAction Stop } catch { $null }
-        if ($ovRaw -match '\[string\]\$Title\s*=\s*"([^"]*)"')        { $OverlayTitle   = $Matches[1] }
-        if ($ovRaw -match '\[string\]\$SupportPhone\s*=\s*"([^"]*)"') { $OverlayPhone   = $Matches[1] }
-        if ($ovRaw -match '\[string\]\$SupportEmail\s*=\s*"([^"]*)"') { $OverlayEmail   = $Matches[1] }
-        if ($ovRaw -match '\[string\]\$BuildVersion\s*=\s*"([^"]*)"') { $OverlayVersion = $Matches[1] }
+        if ($ovRaw -match '\[string\]\$Title\s*=\s*["'']([^"'']*)["'']')        { $OverlayTitle   = $Matches[1] }
+        if ($ovRaw -match '\[string\]\$SupportPhone\s*=\s*["'']([^"'']*)["'']') { $OverlayPhone   = $Matches[1] }
+        if ($ovRaw -match '\[string\]\$SupportEmail\s*=\s*["'']([^"'']*)["'']') { $OverlayEmail   = $Matches[1] }
+        if ($ovRaw -match '\[string\]\$BuildVersion\s*=\s*["'']([^"'']*)["'']') { $OverlayVersion = $Matches[1] }
     }
 
-    $PackageFileName    = if ($IntuneWimFile) { $IntuneWimFile.Name } else { "Install-ITOverlay.intunewin" }
+    $PackageFileName    = if ($IntuneWinFile) { $IntuneWinFile.Name } else { "Install-ITOverlay.intunewin" }
     $GeneratedTimestamp = Get-Date -Format "dd/MM/yy HH:mm:ss"
     $CreatedDateStr     = Get-Date -Format "dd/MM/yy"
 
@@ -195,7 +214,7 @@ FILES IN THIS OUTPUT FOLDER
 - Intune-Deployment-Instructions.txt : This deployment reference guide
 ========================================================================
 "@
-    Set-Content -Path $InstructionsPath -Value $InstructionsContent -Encoding UTF8
+    [System.IO.File]::WriteAllText($InstructionsPath, $InstructionsContent, [System.Text.UTF8Encoding]::new($false))
     Write-Host "Generated Deployment Instructions: $InstructionsPath" -ForegroundColor Green
 } else {
     Write-Error "IntuneWinAppUtil failed with exit code $($Process.ExitCode):`n$Output`n$ErrorOutput"

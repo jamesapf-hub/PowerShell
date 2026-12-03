@@ -41,7 +41,7 @@ if (-not $FileExists -or -not $TaskExists) {
 
 # Version Check for Overwrite / Update Deployments
 $installedContent = try { Get-Content -Path $ScriptFile -Raw -ErrorAction Stop } catch { $null }
-if ($installedContent -match '\[string\]\$BuildVersion\s*=\s*"([^"]*)"') {
+if ($installedContent -match '\[string\]\$BuildVersion\s*=\s*["'']([^"'']*)["'']') {
     $InstalledVersion = $Matches[1]
     Write-DetectLog "Version Check -> Installed: $InstalledVersion | Target: $TargetVersion"
     if ($InstalledVersion -ne $TargetVersion) {

@@ -5,6 +5,11 @@
     Renders a non-interactive, click-through desktop overlay displaying
     IT support contact details and system diagnostic information.
     Attaches to the Desktop Background layer (behind application windows).
+.NOTES
+    Script Name   : Start-ITOverlay.ps1
+    Author        : JP
+    Version       : 1.2.0
+    Log Path      : C:\Logs\DesktopOverlay\Overlay.log
 #>
 
 param(
@@ -17,6 +22,7 @@ param(
     [ValidateSet("Small", "Medium", "Large")][string]$Size = "Small",
     [string]$FontFamily = "Segoe UI",
     [switch]$AlwaysOnTop = $false,
+    [double]$Opacity = 0.92,
     [string]$AccentColorHex = "#0EA5E9",
     [string]$BgColorHex = "#1A202C",
     [string]$TextColorHex = "#F1F5F9",
@@ -150,7 +156,7 @@ function Get-SerialNumber {
     return "Sandbox-VM"
 }
 
-function Parse-Color ([string]$hex, [System.Drawing.Color]$defaultColor) {
+function ConvertFrom-HexColor ([string]$hex, [System.Drawing.Color]$defaultColor) {
     try {
         return [System.Drawing.ColorTranslator]::FromHtml($hex)
     } catch {
@@ -158,9 +164,9 @@ function Parse-Color ([string]$hex, [System.Drawing.Color]$defaultColor) {
     }
 }
 
-$AccentColor = Parse-Color $AccentColorHex ([System.Drawing.Color]::FromArgb(14, 165, 233))
-$BgColor     = Parse-Color $BgColorHex ([System.Drawing.Color]::FromArgb(26, 32, 44))
-$TextColor   = Parse-Color $TextColorHex ([System.Drawing.Color]::FromArgb(241, 245, 249))
+$AccentColor = ConvertFrom-HexColor $AccentColorHex ([System.Drawing.Color]::FromArgb(14, 165, 233))
+$BgColor     = ConvertFrom-HexColor $BgColorHex ([System.Drawing.Color]::FromArgb(26, 32, 44))
+$TextColor   = ConvertFrom-HexColor $TextColorHex ([System.Drawing.Color]::FromArgb(241, 245, 249))
 
 $ComputerName = $env:COMPUTERNAME
 $UserName     = $env:USERNAME
@@ -169,13 +175,14 @@ $SerialNumber = Get-SerialNumber
 
 # --- UI Setup ---
 try {
+    $clampedOpacity = [Math]::Min(1.0, [Math]::Max(0.60, [double]$Opacity))
     $form = New-Object System.Windows.Forms.Form
     $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
     $form.StartPosition   = [System.Windows.Forms.FormStartPosition]::Manual
     $form.ShowInTaskbar   = $false
     $form.TopMost         = [bool]$AlwaysOnTop
     $form.BackColor       = $BgColor
-    $form.Opacity         = 0.92
+    $form.Opacity         = $clampedOpacity
     # Size Presets Calculation
     switch ($Size) {
         "Medium" {

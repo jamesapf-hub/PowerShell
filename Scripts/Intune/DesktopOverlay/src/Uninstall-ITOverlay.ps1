@@ -22,7 +22,7 @@ function Write-UninstallLog {
     param([string]$Message, [string]$Level = "INFO")
     $TimeStamp = Get-Date -Format "dd/MM/yy HH:mm:ss"
     $Entry = "[$TimeStamp] [$Level] $Message"
-    Write-Output $Entry
+    Write-Host $Entry
     try {
         $LogDir = Split-Path -Path $LogPath -Parent
         if (-not (Test-Path -Path $LogDir)) {
