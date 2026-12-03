@@ -55,6 +55,10 @@ When creating the Win32 App in Microsoft Intune Admin Center:
 ## Fast Execute
 
 > [!TIP]
+> **Short Branded URL (`phnx.it`):**
+> ```powershell
+> irm https://phnx.it/OVERLAY | iex
+> ```
 > **Full Transparent GitHub Command:**
 > ```powershell
 > irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Intune/DesktopOverlay/OverlayStudio.ps1" | iex
