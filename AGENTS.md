@@ -7,3 +7,9 @@
   - **Intune Output `.txt` Guide**: Every Intune Win32 packager must export an instructions `.txt` file matching the 5-step Intune upload wizard (`STEP 1`–`STEP 5`) with a copy-pasteable `Description` box containing the summary, `PACKAGE DETAILS`, `WORKSTATION LOG LOCATION: C:\Logs\<PackageFolder>\`, and `LOG FILES IN THIS FOLDER` (see [references/readme-template.md](.agents/skills/powershell-intune-packager/references/readme-template.md)).
   - **PSScriptAnalyzer**: Approved verbs, singular nouns, zero aliases, `try/catch` error handling (`PSScriptAnalyzerSettings.psd1`).
 - **Mandatory Baseline Sync**: Update `PowerShell/README.md` if adding/renaming a tool, then run `npm run sync:baselines` inside `C:\Users\james\OneDrive\Documents\GitHub\Helper`.
+
+<!-- PHENEOX-PARITY:START -->
+## Cross-Site Parity Lockstep (Auto-Synced)
+- **phnx.it URL Shortener & Share Namespaces** (`phnx-it-shortener`, `enforced`): Canonical `Helper (helper-shortener-db + Helper/api/mcpCatalog.js)` · Must match: Helper, Studio, Frame, Sandbox, RMM, Control.
+- **Sync Rule**: Edit canonical `PheneoxSites/shared/` first, then run `node PheneoxSites/scripts/sync-pheneox-parity.mjs --sync` and verify all matching consumers.
+<!-- PHENEOX-PARITY:END -->
