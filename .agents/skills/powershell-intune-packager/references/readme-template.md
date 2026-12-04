@@ -15,6 +15,11 @@ if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
 3. `## Prerequisites`
 4. `## Walkthrough & Usage Guide` (`### 1. Step-by-Step Instructions`, optional `### 2. Intune Portal Upload Parameters` table & `### 3. Step-by-Step Intune Admin Center Setup`, `### Logging & Diagnostics`, `### How Detection & Installation Work`)
 5. `## Fast Execute`:
+   - **Mandatory `phnx.it` Registration Checklist (for every standalone / `irm | iex`-capable script):**
+     1. Check existing official & user slugs in `Helper/api/shortenerOfficialLinks.js` and `helper-shortener-db` (`official_short_links` / `url_shortener`).
+     2. Choose an unused 6–7 character uppercase slug (e.g. `SHRDMBX`, `OVERLAY`), avoiding `SB*` prefixes and blocked slugs in `Helper/api/shortenerAbuseGuard.js`.
+     3. Add the entry (`id: 'ps-<CODE>'`, `short_code`, raw GitHub `target_url`, `title`, `source_site: 'PowerShell Repo'`) to `OFFICIAL_POWERSHELL_LINKS` in `Helper/api/shortenerOfficialLinks.js` **and** upsert it into remote D1 `helper-shortener-db` (`npx wrangler d1 execute helper-shortener-db --remote --command "INSERT OR REPLACE INTO official_short_links (id, short_code, target_url, title, source_site) VALUES (...);"`).
+     4. Place `irm https://phnx.it/<CODE> | iex` first above the full raw GitHub command in `## Fast Execute`, and verify the HTTP redirect.
    - **Single-File Remote Script**:
      ````markdown
      > [!TIP]
@@ -24,7 +29,7 @@ if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
      > ```
      > **Full Transparent GitHub Command:**
      > ```powershell
-     > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/<Category>/<ToolName>/<ToolName>.ps1")
+     > irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/<Category>/<ToolName>/<ToolName>.ps1" | iex
      > ```
      ````
    - **Multi-File / GUI Package**:

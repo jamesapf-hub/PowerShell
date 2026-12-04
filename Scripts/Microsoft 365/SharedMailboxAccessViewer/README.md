@@ -90,9 +90,13 @@ flowchart TD
 ## Fast Execute
 
 > [!TIP]
+> **Short Branded URL (`phnx.it`):**
+> ```powershell
+> irm https://phnx.it/SHRDMBX | iex
+> ```
 > **Full Transparent GitHub Command:**
 > ```powershell
-> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SharedMailboxAccessViewer/SharedMailboxAccessViewer.ps1")
+> irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SharedMailboxAccessViewer/SharedMailboxAccessViewer.ps1" | iex
 > ```
 >
 > **Run locally:**
