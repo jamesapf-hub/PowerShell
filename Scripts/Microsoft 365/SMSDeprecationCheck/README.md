@@ -51,8 +51,12 @@ Dependencies: `Microsoft.Graph.Authentication` (or `Microsoft.Graph`), `ImportEx
 ## Fast Execute
 
 > [!TIP]
+> **Full Transparent GitHub Command (PowerShell 7 `pwsh.exe` recommended):**
+> ```powershell
+> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SMSDeprecationCheck/Start-MFACheckerGUI.ps1")
+> ```
+>
 > **Run Locally in PowerShell 7 (as Administrator):**
-> Download and extract the package folder, then execute locally:
 > ```powershell
 > pwsh.exe -ExecutionPolicy Bypass -File .\Start-MFACheckerGUI.ps1
 > ```

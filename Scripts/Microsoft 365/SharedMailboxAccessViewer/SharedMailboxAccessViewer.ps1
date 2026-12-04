@@ -36,14 +36,29 @@
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $false)]
-    [string]$ExportCsvPath = "$PSScriptRoot\Reports"
+    [string]$ExportCsvPath = ""
 )
 
 # -------------------------------------------------------------------------
-# STA Threading Enforcement (Required for WPF GUI)
+# STA Threading Enforcement (Required for WPF GUI; supports local & irm | iex)
 # -------------------------------------------------------------------------
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
-    $scriptPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name } else { $PSCommandPath }
+    $scriptPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $null
+    }
+    if (-not $scriptPath -or -not (Test-Path -Path $scriptPath -PathType Leaf)) {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $cacheRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'SharedMailboxAccessViewer'
+        if (-not (Test-Path -Path $cacheRoot)) {
+            $null = New-Item -Path $cacheRoot -ItemType Directory -Force
+        }
+        $scriptPath = Join-Path -Path $cacheRoot -ChildPath 'SharedMailboxAccessViewer.ps1'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SharedMailboxAccessViewer/SharedMailboxAccessViewer.ps1' -OutFile $scriptPath -UseBasicParsing -ErrorAction Stop
+    }
     Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File `"$scriptPath`""
     exit
 }
@@ -262,7 +277,15 @@ try {
 # -------------------------------------------------------------------------
 # Ensure Reports & Log Directories Exist
 # -------------------------------------------------------------------------
-$global:ReportsDirectory = if ($ExportCsvPath) { $ExportCsvPath } else { Join-Path $PSScriptRoot "Reports" }
+$global:ReportsDirectory = if (-not [string]::IsNullOrWhiteSpace($ExportCsvPath)) {
+    $ExportCsvPath
+} elseif (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    Join-Path $PSScriptRoot "Reports"
+} else {
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    if ([string]::IsNullOrWhiteSpace($desktopDir)) { $desktopDir = Join-Path $env:USERPROFILE 'Desktop' }
+    Join-Path $desktopDir "SharedMailboxReports"
+}
 if (-not (Test-Path $global:ReportsDirectory)) {
     New-Item -ItemType Directory -Path $global:ReportsDirectory -Force | Out-Null
 }

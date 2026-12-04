@@ -12,9 +12,24 @@
     Log Path      : C:\Logs\DeviceQuarantineRelease\DeviceQuarantineRelease.log
 #>
 
-# Enforce STA Threading for WPF
+# Enforce STA Threading for WPF (Supports Local & In-Memory irm | iex)
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
-    $scriptPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name } else { $PSCommandPath }
+    $scriptPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $null
+    }
+    if (-not $scriptPath -or -not (Test-Path -Path $scriptPath -PathType Leaf)) {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $cacheRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'DeviceQuarantineRelease'
+        if (-not (Test-Path -Path $cacheRoot)) {
+            $null = New-Item -Path $cacheRoot -ItemType Directory -Force
+        }
+        $scriptPath = Join-Path -Path $cacheRoot -ChildPath 'DeviceQuarantineReleaseApp.ps1'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/DeviceQuarantineRelease/DeviceQuarantineReleaseApp.ps1' -OutFile $scriptPath -UseBasicParsing -ErrorAction Stop
+    }
     Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$scriptPath`""
     exit
 }

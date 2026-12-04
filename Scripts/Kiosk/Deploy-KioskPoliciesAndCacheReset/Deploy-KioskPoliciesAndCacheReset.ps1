@@ -36,9 +36,15 @@ if ($env:USERNAME -eq "SYSTEM") {
     $PermanentPath = "$ScriptFolder\Deploy-KioskPoliciesAndCacheReset.ps1"
     
     try {
-        # Copy this script to the permanent local scripts folder
-        Copy-Item -Path $MyInvocation.MyCommand.Path -Destination $PermanentPath -Force -ErrorAction Stop
-        Write-SetupLog "WMS DEPLOY: Script payload cached to $PermanentPath"
+        # Cache this script to the permanent local scripts folder (supports both local file & irm | iex)
+        if (-not [string]::IsNullOrWhiteSpace($MyInvocation.MyCommand.Path) -and (Test-Path -LiteralPath $MyInvocation.MyCommand.Path -PathType Leaf)) {
+            Copy-Item -Path $MyInvocation.MyCommand.Path -Destination $PermanentPath -Force -ErrorAction Stop
+            Write-SetupLog "WMS DEPLOY: Script payload cached to $PermanentPath"
+        } else {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Kiosk/Deploy-KioskPoliciesAndCacheReset/Deploy-KioskPoliciesAndCacheReset.ps1' -OutFile $PermanentPath -UseBasicParsing -ErrorAction Stop
+            Write-SetupLog "WMS DEPLOY (irm|iex): Downloaded payload to $PermanentPath"
+        }
         
         # 1. Provision target HKLM registry paths (requires SYSTEM/Admin privileges)
         if (-not (Test-Path $AppPath)) { 

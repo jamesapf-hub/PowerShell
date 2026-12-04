@@ -286,119 +286,198 @@ function Invoke-ProfileCleanup {
     }
 }
 
-function Initialize-StandardWinForm {
+function Set-StandardGuiTheme {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [System.Windows.Forms.Form]$Form,
-        [string]$ScriptRoot = $PSScriptRoot,
-        [bool]$IsDark = $true
+        [System.Windows.Window]$Window,
+
+        [Parameter(Mandatory = $true)]
+        [bool]$IsDark,
+
+        [System.Windows.Controls.TextBlock]$ThemeLabel = $null,
+        [bool]$IsSystemAuto = $true
+    )
+
+    $conv = New-Object System.Windows.Media.BrushConverter
+    if ($IsDark) {
+        $canvasBrush = New-Object System.Windows.Media.RadialGradientBrush
+        $canvasBrush.Center = New-Object System.Windows.Point(0.38, 0.0)
+        $canvasBrush.GradientOrigin = New-Object System.Windows.Point(0.38, 0.0)
+        $canvasBrush.RadiusX = 0.95
+        $canvasBrush.RadiusY = 0.9
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#0F1F3D')), 0.0))
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#091122')), 0.52))
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#05070C')), 1.0))
+
+        $map = @{
+            BrushChromeBar     = '#CC070D19'
+            BrushHairline      = '#1CFFFFFF'
+            BrushCardBg        = '#B30D192E'
+            BrushCardBorder    = '#26354D'
+            BrushInputBg       = '#C7070D1A'
+            BrushLogBg         = '#E6050A14'
+            BrushTextPrimary   = '#F8FAFC'
+            BrushTextSecondary = '#CBD5E1'
+            BrushTextMuted     = '#94A3B8'
+            BrushAccent        = '#2DD4BF'
+            BrushAccentHover   = '#5EEAD4'
+            BrushAccentPressed = '#14B8A6'
+            BrushAccentFg      = '#042F2E'
+            BrushAccentTint    = '#242DD4BF'
+            BrushAccentBorder  = '#6B2DD4BF'
+            BrushSecBtnBg      = '#14FFFFFF'
+            BrushSecBtnHover   = '#24FFFFFF'
+            BrushScrollThumb   = '#26354D'
+            BrushDangerBg      = '#7F1D1D'
+            BrushDangerHover   = '#991B1B'
+            BrushDangerBorder  = '#EF4444'
+            BrushDangerFg      = '#FEE2E2'
+            BrushOk            = '#34D399'
+            BrushErr           = '#F87171'
+        }
+    } else {
+        $canvasBrush = $conv.ConvertFromString('#F8F9FF')
+        $map = @{
+            BrushChromeBar     = '#F2FFFFFF'
+            BrushHairline      = '#190F172A'
+            BrushCardBg        = '#FFFFFFFF'
+            BrushCardBorder    = '#CBD5E1'
+            BrushInputBg       = '#F8FAFC'
+            BrushLogBg         = '#F1F5F9'
+            BrushTextPrimary   = '#0F172A'
+            BrushTextSecondary = '#334155'
+            BrushTextMuted     = '#64748B'
+            BrushAccent        = '#2563EB'
+            BrushAccentHover   = '#1D4ED8'
+            BrushAccentPressed = '#1E40AF'
+            BrushAccentFg      = '#FFFFFF'
+            BrushAccentTint    = '#DBEAFE'
+            BrushAccentBorder  = '#592563EB'
+            BrushSecBtnBg      = '#FFFFFF'
+            BrushSecBtnHover   = '#F1F5F9'
+            BrushScrollThumb   = '#CBD5E1'
+            BrushDangerBg      = '#DC2626'
+            BrushDangerHover   = '#B91C1C'
+            BrushDangerBorder  = '#B91C1C'
+            BrushDangerFg      = '#FFFFFF'
+            BrushOk            = '#059669'
+            BrushErr           = '#DC2626'
+        }
+    }
+
+    if ($canvasBrush.CanFreeze) { $canvasBrush.Freeze() }
+    $Window.Background = $canvasBrush
+    $Window.Resources['BrushCanvas'] = $canvasBrush
+    foreach ($key in $map.Keys) {
+        $b = $conv.ConvertFromString($map[$key])
+        if ($b.CanFreeze) { $b.Freeze() }
+        $Window.Resources[$key] = $b
+    }
+
+    if ($null -ne $ThemeLabel) {
+        $modeTag = if ($IsSystemAuto) { 'System' } else { 'Manual' }
+        $toneTag = if ($IsDark) { 'Dark' } else { 'Light' }
+        $ThemeLabel.Text = "Theme: $modeTag ($toneTag)"
+    }
+
+    try {
+        $helper = New-Object System.Windows.Interop.WindowInteropHelper($Window)
+        if ($helper.Handle -ne [IntPtr]::Zero -and ('Win11ChromeHelper' -as [type])) {
+            [Win11ChromeHelper]::ApplyWindowChrome($helper.Handle, $IsDark)
+        }
+    } catch {}
+}
+
+function Initialize-StandardGuiWindow {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Windows.Window]$Window,
+
+        [switch]$PreserveSize
     )
 
     $fontFiles = @('Figtree-Regular.ttf', 'Figtree-SemiBold.ttf', 'Figtree-Bold.ttf')
-    $fontBaseUrl = 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/assets/fonts/'
     $resolvedFontDir = $null
 
-    if (-not [string]::IsNullOrWhiteSpace($ScriptRoot)) {
-        $probeDir = $ScriptRoot
-        for ($level = 0; $level -lt 6; $level++) {
-            if ([string]::IsNullOrWhiteSpace($probeDir)) { break }
-            $candidateDir = Join-Path -Path $probeDir -ChildPath 'assets\fonts'
-            if (Test-Path -LiteralPath (Join-Path -Path $candidateDir -ChildPath 'Figtree-Regular.ttf')) {
+    $searchRoot = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $PSScriptRoot
+    } elseif (-not [string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Split-Path -Path $PSCommandPath -Parent
+    } else {
+        $null
+    }
+
+    if ($searchRoot) {
+        $probe = $searchRoot
+        for ($i = 0; $i -lt 5 -and -not [string]::IsNullOrWhiteSpace($probe); $i++) {
+            $candidateDir = Join-Path -Path $probe -ChildPath 'assets\fonts'
+            if (Test-Path -Path (Join-Path -Path $candidateDir -ChildPath 'Figtree-Regular.ttf') -PathType Leaf) {
                 $resolvedFontDir = $candidateDir
                 break
             }
-            $probeDir = Split-Path -Path $probeDir -Parent
+            $probe = Split-Path -Path $probe -Parent
         }
     }
 
     if (-not $resolvedFontDir) {
         $cacheDir = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'PowerShellGui\fonts'
         try {
-            if (-not (Test-Path -LiteralPath $cacheDir)) {
-                New-Item -Path $cacheDir -ItemType Directory -Force | Out-Null
+            if (-not (Test-Path -Path $cacheDir)) {
+                New-Item -Path $cacheDir -ItemType Directory -Force -ErrorAction Stop | Out-Null
             }
-            $prevProgress = $ProgressPreference
-            $ProgressPreference = 'SilentlyContinue'
-            try {
-                [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-                foreach ($fontFile in $fontFiles) {
-                    $destPath = Join-Path -Path $cacheDir -ChildPath $fontFile
-                    if (-not (Test-Path -LiteralPath $destPath)) {
-                        Invoke-WebRequest -Uri ($fontBaseUrl + $fontFile) -OutFile $destPath -UseBasicParsing -TimeoutSec 10 -ErrorAction Stop
-                    }
+            $allCached = $true
+            foreach ($ff in $fontFiles) {
+                if (-not (Test-Path -Path (Join-Path -Path $cacheDir -ChildPath $ff) -PathType Leaf)) {
+                    $allCached = $false
+                    break
                 }
-            } finally {
-                $ProgressPreference = $prevProgress
             }
-            if (Test-Path -LiteralPath (Join-Path -Path $cacheDir -ChildPath 'Figtree-Regular.ttf')) {
+            if (-not $allCached) {
+                [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+                $prevProgress = $ProgressPreference
+                $ProgressPreference = 'SilentlyContinue'
+                try {
+                    foreach ($ff in $fontFiles) {
+                        $dest = Join-Path -Path $cacheDir -ChildPath $ff
+                        if (-not (Test-Path -Path $dest -PathType Leaf)) {
+                            $url = "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/assets/fonts/$ff"
+                            Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
+                        }
+                    }
+                } finally {
+                    $ProgressPreference = $prevProgress
+                }
+            }
+            if (Test-Path -Path (Join-Path -Path $cacheDir -ChildPath 'Figtree-Regular.ttf') -PathType Leaf) {
                 $resolvedFontDir = $cacheDir
             }
         } catch {
-            $resolvedFontDir = $null
+            Write-Verbose "Figtree font download skipped: $($_.Exception.Message)"
         }
     }
 
-    $Script:UiFontCollection = New-Object System.Drawing.Text.PrivateFontCollection
-    $figtreeFamily = $null
     if ($resolvedFontDir) {
-        foreach ($fontFile in $fontFiles) {
-            $fontPath = Join-Path -Path $resolvedFontDir -ChildPath $fontFile
-            if (Test-Path -LiteralPath $fontPath) {
-                try {
-                    $Script:UiFontCollection.AddFontFile($fontPath)
-                } catch {}
-            }
-        }
-        foreach ($family in $Script:UiFontCollection.Families) {
-            if ($family.Name -eq 'Figtree') {
-                $figtreeFamily = $family
-                break
-            }
-        }
-    }
-
-    $makeFont = {
-        param([float]$Size, [System.Drawing.FontStyle]$Style)
-        if ($figtreeFamily) {
-            try {
-                return New-Object System.Drawing.Font($figtreeFamily, $Size, $Style)
-            } catch {}
-        }
-        return New-Object System.Drawing.Font('Segoe UI', $Size, $Style)
-    }
-
-    $workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $targetWidth  = [Math]::Round([Math]::Min($workArea.Width - 24,  [Math]::Max(860, [Math]::Min(1440, $workArea.Width * 0.70))))
-    $targetHeight = [Math]::Round([Math]::Min($workArea.Height - 24, [Math]::Max(640, [Math]::Min(900,  $workArea.Height * 0.80))))
-
-    $Form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-    $Form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::Sizable
-    $Form.Size = New-Object System.Drawing.Size($targetWidth, $targetHeight)
-    $Form.MinimumSize = New-Object System.Drawing.Size([Math]::Min(760, $targetWidth), [Math]::Min(520, $targetHeight))
-    $Form.Location = New-Object System.Drawing.Point(
-        ($workArea.Left + [Math]::Round(($workArea.Width - $targetWidth) / 2)),
-        ($workArea.Top  + [Math]::Round(($workArea.Height - $targetHeight) / 2))
-    )
-    if ($IsDark) {
-        $Form.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#091122')
-        $Form.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#F8FAFC')
+        $fontUri = ([System.Uri](($resolvedFontDir.TrimEnd('\') + '\'))).AbsoluteUri
+        $Window.FontFamily = New-Object System.Windows.Media.FontFamily ("$($fontUri)#Figtree, Segoe UI Variable, Segoe UI")
     } else {
-        $Form.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#F8F9FF')
-        $Form.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#0F172A')
+        $Window.FontFamily = New-Object System.Windows.Media.FontFamily ('Segoe UI Variable, Segoe UI')
     }
 
-    $bodyFont = & $makeFont 10 ([System.Drawing.FontStyle]::Regular)
-    $Form.Font = $bodyFont
+    if (-not $PreserveSize) {
+        $workArea = [System.Windows.SystemParameters]::WorkArea
+        $targetWidth  = [Math]::Round([Math]::Min($workArea.Width - 24,  [Math]::Max(860, [Math]::Min(1440, $workArea.Width * 0.70))))
+        $targetHeight = [Math]::Round([Math]::Min($workArea.Height - 24, [Math]::Max(640, [Math]::Min(900,  $workArea.Height * 0.80))))
 
-    return @{
-        Title      = (& $makeFont 15 ([System.Drawing.FontStyle]::Bold))
-        Subtitle   = (& $makeFont 9.5 ([System.Drawing.FontStyle]::Regular))
-        Section    = (& $makeFont 8.5 ([System.Drawing.FontStyle]::Bold))
-        Body       = $bodyFont
-        Button     = (& $makeFont 9.5 ([System.Drawing.FontStyle]::Regular))
-        ButtonBold = (& $makeFont 9.5 ([System.Drawing.FontStyle]::Bold))
-        Mono       = (New-Object System.Drawing.Font('Consolas', 8.5, ([System.Drawing.FontStyle]::Regular)))
+        $Window.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+        $Window.Width      = $targetWidth
+        $Window.Height     = $targetHeight
+        $Window.MinWidth   = [Math]::Min(860, [int]$targetWidth)
+        $Window.MinHeight  = [Math]::Min(640, [int]$targetHeight)
+        $Window.Left       = [Math]::Round($workArea.Left + (($workArea.Width - $targetWidth) / 2))
+        $Window.Top        = [Math]::Round($workArea.Top + (($workArea.Height - $targetHeight) / 2))
+        $Window.ResizeMode = [System.Windows.ResizeMode]::CanResize
     }
 }
 
@@ -406,6 +485,25 @@ function Initialize-StandardWinForm {
 if (-not [Environment]::UserInteractive) {
     Write-Log "Non-interactive session detected. Forcing Console Mode." "WARNING" "Yellow"
     $ConsoleMode = $true
+}
+
+if (-not $Force -and -not $DryRun -and -not $ConsoleMode -and [System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
+    $relaunchPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path -Path $PSScriptRoot -ChildPath $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $cacheDir = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'RemoveOldUserProfiles'
+        if (-not (Test-Path -Path $cacheDir)) {
+            New-Item -Path $cacheDir -ItemType Directory -Force | Out-Null
+        }
+        $cachedScript = Join-Path -Path $cacheDir -ChildPath '05_RemoveOldUserProfiles.ps1'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Clean%20Up%20Tools/RemoveOldUserProfiles/05_RemoveOldUserProfiles.ps1' -OutFile $cachedScript -UseBasicParsing -ErrorAction Stop
+        $cachedScript
+    }
+    Start-Process -FilePath 'powershell.exe' -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$relaunchPath`""
+    exit
 }
 
 if ($Force) {
@@ -457,239 +555,316 @@ if ($Force) {
     }
 } else {
     Write-Log "Launching interactive profile selection menu..." "INFO" "Cyan"
-    Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -AssemblyName System.Drawing
-    [System.Windows.Forms.Application]::EnableVisualStyles()
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+    [xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Remove Old User Profiles v2.0.0"
+        WindowStartupLocation="Manual"
+        ResizeMode="CanResize"
+        Topmost="True"
+        Background="#091122"
+        Foreground="{DynamicResource BrushTextPrimary}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="BrushCanvas" Color="#091122"/>
+        <SolidColorBrush x:Key="BrushChromeBar" Color="#CC070D19"/>
+        <SolidColorBrush x:Key="BrushHairline" Color="#1CFFFFFF"/>
+        <SolidColorBrush x:Key="BrushCardBg" Color="#B30D192E"/>
+        <SolidColorBrush x:Key="BrushCardBorder" Color="#26354D"/>
+        <SolidColorBrush x:Key="BrushInputBg" Color="#C7070D1A"/>
+        <SolidColorBrush x:Key="BrushLogBg" Color="#E6050A14"/>
+        <SolidColorBrush x:Key="BrushTextPrimary" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="BrushTextSecondary" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BrushTextMuted" Color="#94A3B8"/>
+        <SolidColorBrush x:Key="BrushAccent" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="BrushAccentHover" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="BrushAccentPressed" Color="#14B8A6"/>
+        <SolidColorBrush x:Key="BrushAccentFg" Color="#042F2E"/>
+        <SolidColorBrush x:Key="BrushAccentTint" Color="#242DD4BF"/>
+        <SolidColorBrush x:Key="BrushAccentBorder" Color="#6B2DD4BF"/>
+        <SolidColorBrush x:Key="BrushSecBtnBg" Color="#14FFFFFF"/>
+        <SolidColorBrush x:Key="BrushSecBtnHover" Color="#24FFFFFF"/>
+        <SolidColorBrush x:Key="BrushScrollThumb" Color="#26354D"/>
+        <SolidColorBrush x:Key="BrushDangerBg" Color="#7F1D1D"/>
+        <SolidColorBrush x:Key="BrushDangerHover" Color="#991B1B"/>
+        <SolidColorBrush x:Key="BrushDangerBorder" Color="#EF4444"/>
+        <SolidColorBrush x:Key="BrushDangerFg" Color="#FEE2E2"/>
+        <SolidColorBrush x:Key="BrushOk" Color="#34D399"/>
+        <SolidColorBrush x:Key="BrushErr" Color="#F87171"/>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="{DynamicResource BrushScrollThumb}" CornerRadius="4" Margin="1"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource BrushSecBtnBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSecondary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushSecBtnHover}"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerCtaStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource BrushDangerBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushDangerFg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushDangerHover}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushSecBtnBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Band 1: Tool-Only Header + System Theme Toggle -->
+        <Border Grid.Row="0" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="24,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Remove Old User Profiles" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"/>
+                        <Border Margin="10,0,0,0" Background="{DynamicResource BrushAccentTint}" BorderBrush="{DynamicResource BrushAccentBorder}" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="v2.0.0" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="All ticked profiles below will be permanently deleted. Untick any you want to keep." FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnThemeToggle" Grid.Column="1" Style="{StaticResource SecondaryBtnStyle}" VerticalAlignment="Center" ToolTip="Follows Windows system light/dark theme automatically; click to toggle.">
+                    <TextBlock x:Name="TxtThemeLabel" Text="Theme: System (Dark)"/>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Band 2: Flush Workspace -->
+        <Grid Grid.Row="1" Margin="24,16,24,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TxtSectionHeading" Grid.Row="0" Text="ORPHANED PROFILES DETECTED (0)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,10"/>
+            <Border Grid.Row="1" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Padding="4">
+                <ListBox x:Name="LstProfiles" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0" Cursor="Hand"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding UserName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                                        <Border Visibility="{Binding ActiveBadgeVisibility}" Margin="8,0,0,0" Background="{DynamicResource BrushDangerBg}" BorderBrush="{DynamicResource BrushDangerBorder}" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                                            <TextBlock Text="ACTIVE USER" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushDangerFg}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ProfilePath}" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding SizeDisplay}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center" Margin="16,0,4,0"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Grid>
+
+        <!-- Band 3: Single-Row Footer (Left Log Path | Right Horizontal Cluster) -->
+        <Border Grid.Row="2" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TxtFooterHint" Grid.Column="0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource BrushTextMuted}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,0,16,0" Text="Log: C:\Logs\RemoveOldUserProfiles\"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnSelectAll" Style="{StaticResource SecondaryBtnStyle}" Content="Select All" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnClear" Style="{StaticResource SecondaryBtnStyle}" Content="Clear" Margin="0,0,8,0"/>
+                    <Button x:Name="BtnCancel" Style="{StaticResource SecondaryBtnStyle}" Content="Cancel" Margin="0,0,8,0" IsCancel="True"/>
+                    <Button x:Name="BtnDelete" Style="{StaticResource DangerCtaStyle}" Content="Delete Selected"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+'@
+
+    $reader = New-Object System.Xml.XmlNodeReader $xaml
+    $window = [System.Windows.Markup.XamlReader]::Load($reader)
+    Initialize-StandardGuiWindow -Window $window
+
+    $txtThemeLabel     = $window.FindName('TxtThemeLabel')
+    $btnThemeToggle    = $window.FindName('BtnThemeToggle')
+    $txtSectionHeading = $window.FindName('TxtSectionHeading')
+    $lstProfiles       = $window.FindName('LstProfiles')
+    $txtFooterHint     = $window.FindName('TxtFooterHint')
+    $btnSelectAll      = $window.FindName('BtnSelectAll')
+    $btnClear          = $window.FindName('BtnClear')
+    $btnCancel         = $window.FindName('BtnCancel')
+    $btnDelete         = $window.FindName('BtnDelete')
+
+    $txtSectionHeading.Text = "ORPHANED PROFILES DETECTED ($($profilesToRemove.Count))"
+    $txtFooterHint.Text = "Log: $LogPath"
+
+    $profileViewItems = @(
+        foreach ($profile in $profilesToRemove) {
+            [PSCustomObject]@{
+                IsSelected            = (-not $profile.IsActive)
+                UserName              = $profile.UserName
+                ProfilePath           = if ($profile.ProfilePath) { $profile.ProfilePath } else { '[Path Missing]' }
+                SizeDisplay           = "$($profile.SizeGB) GB"
+                ActiveBadgeVisibility = if ($profile.IsActive) { 'Visible' } else { 'Collapsed' }
+                SourceProfile         = $profile
+            }
+        }
+    )
+    $lstProfiles.ItemsSource = $profileViewItems
 
     $Script:IsDarkTheme = Get-SystemIsDarkTheme
-    if ($Script:IsDarkTheme) {
-        $colorHeaderFooter = [System.Drawing.ColorTranslator]::FromHtml('#070D19')
-        $colorCanvas       = [System.Drawing.ColorTranslator]::FromHtml('#091122')
-        $colorListBg       = [System.Drawing.ColorTranslator]::FromHtml('#0B1528')
-        $colorBorder       = [System.Drawing.ColorTranslator]::FromHtml('#26354D')
-        $colorTextPrimary  = [System.Drawing.ColorTranslator]::FromHtml('#F8FAFC')
-        $colorTextMuted    = [System.Drawing.ColorTranslator]::FromHtml('#94A3B8')
-        $colorAccent       = [System.Drawing.ColorTranslator]::FromHtml('#2DD4BF')
-        $colorSecondaryBtn = [System.Drawing.ColorTranslator]::FromHtml('#13223A')
-        $colorSecondaryFg  = [System.Drawing.ColorTranslator]::FromHtml('#E2E8F0')
-        $colorSecondaryHov = [System.Drawing.ColorTranslator]::FromHtml('#1E3252')
-        $colorDangerBg     = [System.Drawing.ColorTranslator]::FromHtml('#7F1D1D')
-        $colorDangerHov    = [System.Drawing.ColorTranslator]::FromHtml('#991B1B')
-        $colorDangerBorder = [System.Drawing.ColorTranslator]::FromHtml('#EF4444')
-        $colorDangerText   = [System.Drawing.ColorTranslator]::FromHtml('#FEE2E2')
-    } else {
-        $colorHeaderFooter = [System.Drawing.ColorTranslator]::FromHtml('#FFFFFF')
-        $colorCanvas       = [System.Drawing.ColorTranslator]::FromHtml('#F8F9FF')
-        $colorListBg       = [System.Drawing.ColorTranslator]::FromHtml('#F8FAFC')
-        $colorBorder       = [System.Drawing.ColorTranslator]::FromHtml('#CBD5E1')
-        $colorTextPrimary  = [System.Drawing.ColorTranslator]::FromHtml('#0F172A')
-        $colorTextMuted    = [System.Drawing.ColorTranslator]::FromHtml('#475569')
-        $colorAccent       = [System.Drawing.ColorTranslator]::FromHtml('#2563EB')
-        $colorSecondaryBtn = [System.Drawing.ColorTranslator]::FromHtml('#F1F5F9')
-        $colorSecondaryFg  = [System.Drawing.ColorTranslator]::FromHtml('#13223A')
-        $colorSecondaryHov = [System.Drawing.ColorTranslator]::FromHtml('#E2E8F0')
-        $colorDangerBg     = [System.Drawing.ColorTranslator]::FromHtml('#DC2626')
-        $colorDangerHov    = [System.Drawing.ColorTranslator]::FromHtml('#B91C1C')
-        $colorDangerBorder = [System.Drawing.ColorTranslator]::FromHtml('#B91C1C')
-        $colorDangerText   = [System.Drawing.ColorTranslator]::FromHtml('#FFFFFF')
-    }
+    $Script:IsSystemThemeAuto = $true
+    Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $true
 
-    $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Remove Old User Profiles'
-    $form.Topmost = $true
-    $uiFonts = Initialize-StandardWinForm -Form $form -ScriptRoot $PSScriptRoot -IsDark $Script:IsDarkTheme
-    $form.Add_HandleCreated({ try { if ('Win11ChromeHelper' -as [type]) { [Win11ChromeHelper]::ApplyWindowChrome($form.Handle, $Script:IsDarkTheme) } } catch {} })
-
-    # Header Banner
-    $headerPanel = New-Object System.Windows.Forms.Panel
-    $headerPanel.Dock = [System.Windows.Forms.DockStyle]::Top
-    $headerPanel.Height = 76
-    $headerPanel.BackColor = $colorHeaderFooter
-    $headerPanel.Padding = New-Object System.Windows.Forms.Padding(22, 14, 22, 12)
-
-    $headerBorder = New-Object System.Windows.Forms.Panel
-    $headerBorder.Dock = [System.Windows.Forms.DockStyle]::Bottom
-    $headerBorder.Height = 1
-    $headerBorder.BackColor = $colorBorder
-
-    $titleLabel = New-Object System.Windows.Forms.Label
-    $titleLabel.Dock = [System.Windows.Forms.DockStyle]::Top
-    $titleLabel.Height = 28
-    $titleLabel.Text = 'Remove Old User Profiles'
-    $titleLabel.Font = $uiFonts.Title
-    $titleLabel.ForeColor = $colorTextPrimary
-    $titleLabel.BackColor = [System.Drawing.Color]::Transparent
-
-    $subtitleLabel = New-Object System.Windows.Forms.Label
-    $subtitleLabel.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $subtitleLabel.Text = 'All profiles below will be permanently deleted. Untick any you want to keep.'
-    $subtitleLabel.Font = $uiFonts.Subtitle
-    $subtitleLabel.ForeColor = $colorTextMuted
-    $subtitleLabel.BackColor = [System.Drawing.Color]::Transparent
-
-    $headerPanel.Controls.Add($subtitleLabel)
-    $headerPanel.Controls.Add($titleLabel)
-    $headerPanel.Controls.Add($headerBorder)
-    $subtitleLabel.BringToFront()
-
-    # Footer Action Bar
-    $footerPanel = New-Object System.Windows.Forms.Panel
-    $footerPanel.Dock = [System.Windows.Forms.DockStyle]::Bottom
-    $footerPanel.Height = 64
-    $footerPanel.BackColor = $colorHeaderFooter
-    $footerPanel.Padding = New-Object System.Windows.Forms.Padding(22, 12, 22, 12)
-
-    $footerBorder = New-Object System.Windows.Forms.Panel
-    $footerBorder.Dock = [System.Windows.Forms.DockStyle]::Top
-    $footerBorder.Height = 1
-    $footerBorder.BackColor = $colorBorder
-
-    $footerLogLabel = New-Object System.Windows.Forms.Label
-    $footerLogLabel.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $footerLogLabel.Text = "Log: $LogPath"
-    $footerLogLabel.Font = $uiFonts.Mono
-    $footerLogLabel.ForeColor = $colorTextMuted
-    $footerLogLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-    $footerLogLabel.AutoEllipsis = $true
-
-    $buttonFlow = New-Object System.Windows.Forms.FlowLayoutPanel
-    $buttonFlow.Dock = [System.Windows.Forms.DockStyle]::Right
-    $buttonFlow.FlowDirection = [System.Windows.Forms.FlowDirection]::LeftToRight
-    $buttonFlow.WrapContents = $false
-    $buttonFlow.AutoSize = $true
-    $buttonFlow.BackColor = [System.Drawing.Color]::Transparent
-    $buttonFlow.Padding = New-Object System.Windows.Forms.Padding(0, 2, 0, 0)
-
-    $selectAllButton = New-Object System.Windows.Forms.Button
-    $selectAllButton.Size = New-Object System.Drawing.Size(96, 34)
-    $selectAllButton.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
-    $selectAllButton.Text = 'Select All'
-    $selectAllButton.Font = $uiFonts.Button
-    $selectAllButton.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-    $selectAllButton.BackColor = $colorSecondaryBtn
-    $selectAllButton.ForeColor = $colorSecondaryFg
-    $selectAllButton.FlatAppearance.BorderColor = $colorBorder
-    $selectAllButton.FlatAppearance.BorderSize = 1
-    $selectAllButton.FlatAppearance.MouseOverBackColor = $colorSecondaryHov
-    $selectAllButton.Cursor = [System.Windows.Forms.Cursors]::Hand
-
-    $clearButton = New-Object System.Windows.Forms.Button
-    $clearButton.Size = New-Object System.Drawing.Size(84, 34)
-    $clearButton.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
-    $clearButton.Text = 'Clear'
-    $clearButton.Font = $uiFonts.Button
-    $clearButton.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-    $clearButton.BackColor = $colorSecondaryBtn
-    $clearButton.ForeColor = $colorSecondaryFg
-    $clearButton.FlatAppearance.BorderColor = $colorBorder
-    $clearButton.FlatAppearance.BorderSize = 1
-    $clearButton.FlatAppearance.MouseOverBackColor = $colorSecondaryHov
-    $clearButton.Cursor = [System.Windows.Forms.Cursors]::Hand
-
-    $cancelButton = New-Object System.Windows.Forms.Button
-    $cancelButton.Size = New-Object System.Drawing.Size(88, 34)
-    $cancelButton.Margin = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
-    $cancelButton.Text = 'Cancel'
-    $cancelButton.Font = $uiFonts.Button
-    $cancelButton.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-    $cancelButton.BackColor = $colorSecondaryBtn
-    $cancelButton.ForeColor = $colorSecondaryFg
-    $cancelButton.FlatAppearance.BorderColor = $colorBorder
-    $cancelButton.FlatAppearance.BorderSize = 1
-    $cancelButton.FlatAppearance.MouseOverBackColor = $colorSecondaryHov
-    $cancelButton.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $cancelButton.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-
-    $okButton = New-Object System.Windows.Forms.Button
-    $okButton.Size = New-Object System.Drawing.Size(134, 34)
-    $okButton.Margin = New-Object System.Windows.Forms.Padding(0)
-    $okButton.Text = 'Delete Selected'
-    $okButton.Font = $uiFonts.ButtonBold
-    $okButton.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-    $okButton.BackColor = $colorDangerBg
-    $okButton.ForeColor = $colorDangerText
-    $okButton.FlatAppearance.BorderColor = $colorDangerBorder
-    $okButton.FlatAppearance.BorderSize = 1
-    $okButton.FlatAppearance.MouseOverBackColor = $colorDangerHov
-    $okButton.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $okButton.DialogResult = [System.Windows.Forms.DialogResult]::OK
-
-    $buttonFlow.Controls.Add($selectAllButton)
-    $buttonFlow.Controls.Add($clearButton)
-    $buttonFlow.Controls.Add($cancelButton)
-    $buttonFlow.Controls.Add($okButton)
-
-    $footerPanel.Controls.Add($footerLogLabel)
-    $footerPanel.Controls.Add($buttonFlow)
-    $footerPanel.Controls.Add($footerBorder)
-    $footerLogLabel.BringToFront()
-
-    # Workspace Body
-    $bodyPanel = New-Object System.Windows.Forms.Panel
-    $bodyPanel.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $bodyPanel.BackColor = $colorCanvas
-    $bodyPanel.Padding = New-Object System.Windows.Forms.Padding(22, 16, 22, 16)
-
-    $sectionLabel = New-Object System.Windows.Forms.Label
-    $sectionLabel.Dock = [System.Windows.Forms.DockStyle]::Top
-    $sectionLabel.Height = 24
-    $sectionLabel.Text = "ORPHANED PROFILES DETECTED ($($profilesToRemove.Count))"
-    $sectionLabel.Font = $uiFonts.Section
-    $sectionLabel.ForeColor = $colorAccent
-
-    $listBorderPanel = New-Object System.Windows.Forms.Panel
-    $listBorderPanel.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $listBorderPanel.BackColor = $colorBorder
-    $listBorderPanel.Padding = New-Object System.Windows.Forms.Padding(1)
-
-    $checkedListBox = New-Object System.Windows.Forms.CheckedListBox
-    $checkedListBox.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $checkedListBox.BackColor = $colorListBg
-    $checkedListBox.ForeColor = $colorTextPrimary
-    $checkedListBox.BorderStyle = [System.Windows.Forms.BorderStyle]::None
-    $checkedListBox.CheckOnClick = $true
-    $checkedListBox.IntegralHeight = $false
-    $checkedListBox.Font = $uiFonts.Body
-
-    foreach ($profile in $profilesToRemove) {
-        $activeTag = if ($profile.IsActive) { " [ACTIVE USER]" } else { "" }
-        $item = "$($profile.UserName)$activeTag | Size: $($profile.SizeGB) GB"
-        $isChecked = -not $profile.IsActive
-        $checkedListBox.Items.Add($item, $isChecked) | Out-Null
-    }
-
-    $listBorderPanel.Controls.Add($checkedListBox)
-    $bodyPanel.Controls.Add($listBorderPanel)
-    $bodyPanel.Controls.Add($sectionLabel)
-    $listBorderPanel.BringToFront()
-
-    $form.Controls.Add($bodyPanel)
-    $form.Controls.Add($footerPanel)
-    $form.Controls.Add($headerPanel)
-    $bodyPanel.BringToFront()
-
-    $selectAllButton.Add_Click({
-        for ($i = 0; $i -lt $checkedListBox.Items.Count; $i++) {
-            $checkedListBox.SetItemChecked($i, $true)
-        }
+    $window.Add_SourceInitialized({
+        Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $Script:IsSystemThemeAuto
     })
 
-    $clearButton.Add_Click({
-        for ($i = 0; $i -lt $checkedListBox.Items.Count; $i++) {
-            $checkedListBox.SetItemChecked($i, $false)
+    $userPrefHandler = [Microsoft.Win32.UserPreferenceChangedEventHandler]{
+        param($sender, $e)
+        if ($e.Category -eq [Microsoft.Win32.UserPreferenceCategory]::General -and $Script:IsSystemThemeAuto) {
+            $window.Dispatcher.Invoke([Action]{
+                $Script:IsDarkTheme = Get-SystemIsDarkTheme
+                Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $true
+            })
         }
+    }
+    [Microsoft.Win32.SystemEvents]::add_UserPreferenceChanged($userPrefHandler)
+    $window.Add_Closed({
+        try { [Microsoft.Win32.SystemEvents]::remove_UserPreferenceChanged($userPrefHandler) } catch {}
     })
 
-    $form.AcceptButton = $okButton
-    $form.CancelButton = $cancelButton
+    $btnThemeToggle.Add_Click({
+        $Script:IsSystemThemeAuto = $false
+        $Script:IsDarkTheme = -not $Script:IsDarkTheme
+        Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $false
+    })
 
-    $result = $form.ShowDialog()
+    $btnSelectAll.Add_Click({
+        foreach ($item in $profileViewItems) { $item.IsSelected = $true }
+        $lstProfiles.Items.Refresh()
+    })
 
-    if ($result -eq [System.Windows.Forms.DialogResult]::OK) {
+    $btnClear.Add_Click({
+        foreach ($item in $profileViewItems) { $item.IsSelected = $false }
+        $lstProfiles.Items.Refresh()
+    })
+
+    $btnCancel.Add_Click({
+        $window.DialogResult = $false
+        $window.Close()
+    })
+
+    $btnDelete.Add_Click({
+        $window.DialogResult = $true
+        $window.Close()
+    })
+
+    $result = $window.ShowDialog()
+
+    if ($result -eq $true) {
         $approvedProfiles = @()
-        for ($i = 0; $i -lt $checkedListBox.Items.Count; $i++) {
-            if ($checkedListBox.GetItemChecked($i)) {
-                $approvedProfiles += $profilesToRemove[$i]
+        foreach ($item in $profileViewItems) {
+            if ($item.IsSelected) {
+                $approvedProfiles += $item.SourceProfile
             }
         }
 

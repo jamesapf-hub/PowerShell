@@ -11,30 +11,59 @@
 .NOTES
     Script Name   : TeamsBackgroundPackager.ps1
     Author        : JP
-    Version       : 1.2.0
+    Version       : 1.3.0
     Created       : 10/08/26
-    Last Modified : 16/11/26
+    Last Modified : 04/12/26
     Log Path      : C:\Logs\TeamsBackgrounds\
 #>
 
-# Ensure Single-Threaded Apartment (STA) mode required for WPF
+# Ensure Single-Threaded Apartment (STA) mode required for WPF (Supports Local & irm | iex)
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
-    $scriptPath = $MyInvocation.MyCommand.Definition
-    if (-not $scriptPath) { $scriptPath = $PSCommandPath }
-    if ($scriptPath) {
-        Write-Host "Re-launching in STA mode..." -ForegroundColor Cyan
-        Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$scriptPath`""
-        exit
+    $relaunchPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path -Path $PSScriptRoot -ChildPath $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $null
     }
+
+    if (-not $relaunchPath -or -not (Test-Path -Path $relaunchPath -PathType Leaf)) {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $cacheRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'TeamsBackgroundPackager'
+        if (-not (Test-Path -Path $cacheRoot)) {
+            $null = New-Item -Path $cacheRoot -ItemType Directory -Force
+        }
+        $relaunchPath = Join-Path -Path $cacheRoot -ChildPath 'TeamsBackgroundPackager.ps1'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Intune/TeamsBackground/TeamsBackgroundPackager.ps1' -OutFile $relaunchPath -UseBasicParsing -ErrorAction Stop
+    }
+
+    Write-Host "Re-launching in STA mode..." -ForegroundColor Cyan
+    Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$relaunchPath`""
+    exit
 }
 
 # Add required assemblies
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Drawing, System.Windows.Forms, System.Xaml
 
-# Setup working directories
-$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } elseif ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
-$ToolsDir = Join-Path $ScriptDir "tools"
-$DefaultOutputDir = Join-Path $ScriptDir "Output"
+# Setup working directories (Local Repo vs In-Memory irm | iex)
+$ScriptDir = if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    $PSScriptRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($PSCommandPath)) {
+    Split-Path -Parent $PSCommandPath
+} else {
+    $null
+}
+$IsLocalRepo = (-not [string]::IsNullOrWhiteSpace($ScriptDir)) -and (Test-Path -Path (Join-Path $ScriptDir 'README.md') -PathType Leaf)
+
+if ($IsLocalRepo) {
+    $ToolsDir = Join-Path $ScriptDir "tools"
+    $DefaultOutputDir = Join-Path $ScriptDir "Output"
+} else {
+    $ToolsDir = Join-Path $env:LOCALAPPDATA "IntuneWinAppUtil"
+    $desktopDir = [Environment]::GetFolderPath('Desktop')
+    if ([string]::IsNullOrWhiteSpace($desktopDir)) { $desktopDir = Join-Path $env:USERPROFILE 'Desktop' }
+    $DefaultOutputDir = Join-Path $desktopDir "TeamsBackground_IntuneOutput"
+}
 
 if (-not (Test-Path $ToolsDir)) {
     New-Item -Path $ToolsDir -ItemType Directory -Force | Out-Null
@@ -589,372 +618,194 @@ $xaml = @"
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header Banner -->
-        <Border Grid.Row="0" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="24,14">
+        <!-- Band 1: Tool-Only Header + System Theme Toggle -->
+        <Border Grid.Row="0" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="24,12">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
-                <!-- Teams Packager Icon -->
-                <Border Grid.Column="0" Background="{DynamicResource BrushAccentTint}" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Width="44" Height="44" CornerRadius="8" Margin="0,0,14,0">
-                    <Viewbox Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Fill="{DynamicResource BrushAccent}" Data="M16.5 12c1.38 0 2.49-1.12 2.49-2.5S17.88 7 16.5 7 14 8.12 14 9.5s1.11 2.5 2.5 2.5zm-9 0c1.38 0 2.49-1.12 2.49-2.5S8.88 7 7.5 7 5 8.12 5 9.5 6.11 12 7.5 12zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-1.5c0-2.33-4.67-3.5-7-3.5zm9 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-1.5c0-2.33-4.67-3.5-7-3.5z"/>
-                        </Canvas>
-                    </Viewbox>
-                </Border>
-
-                <!-- Titles -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Microsoft Teams Background Packager" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource BrushTextPrimary}"/>
-                    <TextBlock Text="Package custom video meeting backgrounds into a production-ready Intune Win32 (.intunewin) application" FontSize="12.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0"/>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Microsoft Teams Background Packager" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"/>
+                        <Border Margin="10,0,0,0" Background="{DynamicResource BrushAccentTint}" BorderBrush="{DynamicResource BrushAccentBorder}" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="v1.3.0" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Package custom video meeting backgrounds into a production-ready Intune Win32 (.intunewin) application" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0"/>
                 </StackPanel>
-
-                <!-- Theme Toggle & Version Badge -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnThemeToggle" Padding="12,6" Margin="0,0,10,0" ToolTip="Follows Windows system light/dark theme automatically; click to toggle.">
-                        <TextBlock x:Name="TxtThemeLabel" Text="Theme: System (Dark)"/>
-                    </Button>
-                    <Border Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="12" Padding="12,4" VerticalAlignment="Center">
-                        <TextBlock Text="v1.2.0 | Win32 App" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
-                    </Border>
-                </StackPanel>
+                <Button x:Name="BtnThemeToggle" Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="12,6" VerticalAlignment="Center" ToolTip="Follows Windows system light/dark theme automatically; click to toggle.">
+                    <TextBlock x:Name="TxtThemeLabel" Text="Theme: System (Dark)"/>
+                </Button>
             </Grid>
         </Border>
 
-        <!-- Main Tab Control -->
-        <TabControl Grid.Row="1" x:Name="MainTabs" Background="Transparent" BorderThickness="0" Padding="0" Margin="0">
-            <TabControl.Resources>
-                <Style TargetType="TabItem">
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="TabItem">
-                                <Border x:Name="TabBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="18,10" Margin="0,0,6,0">
-                                    <ContentPresenter ContentSource="Header" TextBlock.FontSize="13.5" TextBlock.FontWeight="SemiBold"/>
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource BrushCardBg}"/>
-                                        <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
-                                        <Setter Property="Foreground" Value="{DynamicResource BrushAccent}"/>
-                                    </Trigger>
-                                    <Trigger Property="IsSelected" Value="False">
-                                        <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </TabControl.Resources>
+        <!-- Band 2: Zero-Scroll 2-Column Workspace (Minimal Intune Packager Archetype) -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="410"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- TAB 1: BUILD PACKAGE -->
-            <TabItem Header="Package Builder">
+            <!-- Left Column: Essential Payload & Output Inputs -->
+            <Border Grid.Column="0" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Margin="20,14,14,14" Padding="16,14">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="390"/>
-                        <ColumnDefinition Width="1"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                    <!-- Left Column: Settings -->
-                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="20,16">
-                        <StackPanel>
-                            <TextBlock Text="PACKAGE CONFIGURATION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,10"/>
+                    <TextBlock Grid.Row="0" Text="PACKAGE CONFIGURATION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,8"/>
 
-                            <TextBlock Text="Application Name" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="txtAppName" Text="Teams Backgrounds - Corporate Branding" Margin="0,0,0,10"/>
-
-                            <TextBlock Text="Publisher" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="txtPublisher" Text="Corporate IT" Margin="0,0,0,10"/>
-
-                            <TextBlock Text="Version" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="txtVersion" Text="1.0.0" Margin="0,0,0,10"/>
-
-                            <TextBlock Text="Description" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="txtDescription" Text="Standard corporate branded background images for Microsoft Teams video meetings." TextWrapping="Wrap" AcceptsReturn="True" Height="50" Margin="0,0,0,12"/>
-
-                            <TextBlock Text="TARGET TEAMS CLIENTS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,6,0,6"/>
-                            <CheckBox x:Name="chkNewTeams" Content="New Microsoft Teams (MSTeams / v2)" IsChecked="True"/>
-                            <CheckBox x:Name="chkClassicTeams" Content="Classic Microsoft Teams (v1)" IsChecked="True" Margin="0,2,0,12"/>
-
-                            <TextBlock Text="DEPLOYMENT CONTEXT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,6,0,6"/>
-                            <RadioButton x:Name="rbAutoContext" GroupName="Context" Content="Smart Auto-Detect (Recommended)" IsChecked="True"/>
-                            <TextBlock Text="Deploys to all user profiles in C:\Users (including Sandbox &amp; Default profile) when running as SYSTEM. Deploys to current user if run as User." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="20,0,0,8" TextWrapping="Wrap"/>
-
-                            <RadioButton x:Name="rbUserContext" GroupName="Context" Content="User Context"/>
-                            <TextBlock Text="Configured for Intune 'User' context (with fail-safe fallback if run as SYSTEM)." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="20,0,0,8" TextWrapping="Wrap"/>
-
-                            <RadioButton x:Name="rbSystemContext" GroupName="Context" Content="System Context (All Users)"/>
-                            <TextBlock Text="Always installs to all user profiles under C:\Users (Intune: 'System')." FontSize="11" Foreground="{DynamicResource BrushTextMuted}" Margin="20,0,0,12" TextWrapping="Wrap"/>
-
-                            <TextBlock Text="LOG DIRECTORY (ENDPOINTS)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,6,0,4"/>
-                            <TextBox x:Name="txtLogDir" Text="C:\Logs\TeamsBackgrounds" Margin="0,0,0,12"/>
-
-                            <TextBlock Text="OUTPUT DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,6,0,4"/>
-                            <Grid Margin="0,0,0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="txtOutputDir" Grid.Column="0" IsReadOnly="True" Margin="0,0,8,0"/>
-                                <Button x:Name="btnBrowseOutput" Grid.Column="1" Content="Browse..." Padding="12,6"/>
-                            </Grid>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- 1px Hairline Divider -->
-                    <Border Grid.Column="1" Background="{DynamicResource BrushHairline}"/>
-
-                    <!-- Right Column: Images List -->
-                    <Grid Grid.Column="2" Margin="18,14,20,14">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <!-- Action Toolbar -->
-                        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="12,10" Margin="0,0,0,10">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                    <Button x:Name="btnAddImages" Content="+ Add Images..." Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
-                                    <Button x:Name="btnRemoveSelected" Content="Remove Selected" Style="{StaticResource DangerButton}" Margin="0,0,8,0"/>
-                                    <Button x:Name="btnClearAll" Content="Clear All" Margin="0,0,8,0"/>
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Backgrounds: " FontSize="12.5" Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBlock x:Name="lblImageCount" Text="0 images" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <!-- Images ListView -->
-                        <Border Grid.Row="1" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Padding="4">
-                            <Grid>
-                                <ListView x:Name="lvImages" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextPrimary}"
-                                          SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                    <ListView.View>
-                                        <GridView>
-                                            <GridViewColumn Header="Preview" Width="110">
-                                                <GridViewColumn.CellTemplate>
-                                                    <DataTemplate>
-                                                        <Image Source="{Binding Thumbnail}" Width="96" Height="54" Stretch="UniformToFill" Margin="2"/>
-                                                    </DataTemplate>
-                                                </GridViewColumn.CellTemplate>
-                                            </GridViewColumn>
-                                            <GridViewColumn Header="File Name" Width="190" DisplayMemberBinding="{Binding FileName}"/>
-                                            <GridViewColumn Header="Resolution" Width="110" DisplayMemberBinding="{Binding Resolution}"/>
-                                            <GridViewColumn Header="Size" Width="80" DisplayMemberBinding="{Binding FileSize}"/>
-                                            <GridViewColumn Header="Status" Width="110" DisplayMemberBinding="{Binding AspectRatio}"/>
-                                            <GridViewColumn Header="Source Path" Width="200" DisplayMemberBinding="{Binding FullPath}"/>
-                                        </GridView>
-                                    </ListView.View>
-                                </ListView>
-
-                                <!-- Empty State Placeholder -->
-                                <StackPanel x:Name="pnlEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <Viewbox Width="54" Height="54" HorizontalAlignment="Center" Margin="0,0,0,12">
-                                        <Canvas Width="24" Height="24">
-                                            <Path Fill="{DynamicResource BrushAccent}" Opacity="0.45" Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
-                                        </Canvas>
-                                    </Viewbox>
-                                    <TextBlock Text="No Teams background images added yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                    <TextBlock Text="Click 'Add Images' to select .PNG or .JPG corporate backgrounds (1920x1080 recommended)" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" Margin="0,6,0,16"/>
-                                    <Button x:Name="btnAddImagesEmpty" Content="+ Select Images" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Padding="20,10"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </Grid>
-                </Grid>
-            </TabItem>
-
-            <!-- TAB 2: INTUNE GUIDANCE -->
-            <TabItem x:Name="tabIntuneGuidance" Header="Intune Deployment Details">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,14">
-                    <StackPanel>
-                        <!-- Package Status Banner -->
-                        <Border Style="{StaticResource CardBorder}" BorderBrush="{DynamicResource BrushAccent}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Viewbox Grid.Column="0" Width="32" Height="32" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,14,0">
-                                    <Canvas Width="24" Height="24">
-                                        <Path Fill="{DynamicResource BrushOk}" Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                                    </Canvas>
-                                </Viewbox>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Win32 App Package Built Successfully" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource BrushTextPrimary}"/>
-                                    <TextBlock x:Name="lblPackagePath" Text="Package path will appear here once built." FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="btnOpenOutputDir" Content="Open Folder" Margin="0,0,8,0"/>
-                                    <Button x:Name="btnCopyPackagePath" Content="Copy Path" Style="{StaticResource PrimaryButton}"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <!-- Step 1: Program Settings -->
-                        <Border Style="{StaticResource CardBorder}">
-                            <StackPanel>
-                                <TextBlock Text="STEP 1: INTUNE PROGRAM SETTINGS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,12"/>
-
-                                <Grid Margin="0,0,0,12">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Install Command" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4"/>
-                                    <TextBox x:Name="txtInstallCommand" Grid.Row="1" Grid.Column="0" IsReadOnly="True" Margin="0,0,8,0"/>
-                                    <Button x:Name="btnCopyInstallCmd" Grid.Row="1" Grid.Column="1" Content="Copy" Padding="14,6"/>
-                                </Grid>
-
-                                <Grid Margin="0,0,0,12">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Uninstall Command" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4"/>
-                                    <TextBox x:Name="txtUninstallCommand" Grid.Row="1" Grid.Column="0" IsReadOnly="True" Margin="0,0,8,0"/>
-                                    <Button x:Name="btnCopyUninstallCmd" Grid.Row="1" Grid.Column="1" Content="Copy" Padding="14,6"/>
-                                </Grid>
-
-                                <Grid Margin="0,0,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                        <TextBlock Text="Install Behavior" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4"/>
-                                        <TextBox x:Name="txtInstallBehavior" Text="User" IsReadOnly="True"/>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                        <TextBlock Text="Device Restart Behavior" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4"/>
-                                        <TextBox Text="Determine behavior based on return codes" IsReadOnly="True"/>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Return Code for Success" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,4"/>
-                                        <TextBox Text="0 (Success)" IsReadOnly="True"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Step 2: Detection Rules -->
-                        <Border Style="{StaticResource CardBorder}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="STEP 2: DETECTION RULES CONFIGURATION" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
-                                        <TextBlock Text="Rules format: 'Use a custom detection script'. Select the generated Detect-TeamsBackgrounds.ps1 file." FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="btnCopyDetectionScript" Content="Copy Script" Margin="0,0,8,0"/>
-                                        <Button x:Name="btnOpenDetectionFile" Content="Open Script File"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBox x:Name="txtDetectionScriptPreview" IsReadOnly="True" AcceptsReturn="True"
-                                         FontFamily="Cascadia Mono, Consolas" FontSize="12" Background="{DynamicResource BrushLogBg}"
-                                         BorderBrush="{DynamicResource BrushCardBorder}" Foreground="{DynamicResource BrushTextSecondary}"
-                                         Height="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                         Padding="10"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Step 3: Requirements Guide -->
-                        <Border Style="{StaticResource CardBorder}">
-                            <StackPanel>
-                                <TextBlock Text="STEP 3: REQUIREMENTS &amp; ASSIGNMENT" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,8"/>
-                                <TextBlock Text="- Operating System Architecture: 64-bit and 32-bit" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,2"/>
-                                <TextBlock Text="- Minimum Operating System: Windows 10 1909 or higher" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,2"/>
-                                <TextBlock Text="- Assignment: Assign as 'Required' to targeted Entra ID User / Device groups." FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" Margin="0,2"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Step 4: Enterprise Logging Guide -->
-                        <Border Style="{StaticResource CardBorder}" Margin="0">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="STEP 4: LOGGING &amp; DIAGNOSTICS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
-                                        <TextBlock Text="Full runtime diagnostic logs are automatically written to this folder on target machines:" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                    <Button x:Name="btnOpenLogDir" Grid.Column="1" Content="Open Log Folder" Padding="12,6"/>
-                                </Grid>
-
-                                <Grid Margin="0,4,0,3">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Log Directory:" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBlock x:Name="lblLogDirPath" Grid.Column="1" Text="C:\Logs\TeamsBackgrounds" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
-                                </Grid>
-                                <Grid Margin="0,2,0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Install Log:" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBlock x:Name="lblInstallLogPath" Grid.Column="1" Text="C:\Logs\TeamsBackgrounds\Install.log" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                </Grid>
-                                <Grid Margin="0,2,0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Detection Log:" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBlock x:Name="lblDetectLogPath" Grid.Column="1" Text="C:\Logs\TeamsBackgrounds\Detection.log" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                </Grid>
-                                <Grid Margin="0,2,0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="130"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Uninstall Log:" FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
-                                    <TextBlock x:Name="lblUninstallLogPath" Grid.Column="1" Text="C:\Logs\TeamsBackgrounds\Uninstall.log" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
+                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <TextBlock Text="Application Name" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                        <TextBox x:Name="txtAppName" Text="Teams Backgrounds - Corporate Branding"/>
                     </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-        </TabControl>
 
-        <!-- Bottom Action Bar -->
+                    <Grid Grid.Row="2" Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.4*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="0.8*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Publisher" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="txtPublisher" Text="Corporate IT"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Version" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="txtVersion" Text="1.0.0"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="3" Margin="0,0,0,10">
+                        <TextBlock Text="Description" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                        <TextBox x:Name="txtDescription" Text="Standard corporate branded background images for Microsoft Teams video meetings." TextWrapping="Wrap" AcceptsReturn="True" Height="42"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="4" Text="TARGET TEAMS CLIENTS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,6"/>
+                    <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,0,0,10">
+                        <CheckBox x:Name="chkNewTeams" Content="New Teams (MSTeams / v2)" IsChecked="True" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="chkClassicTeams" Content="Classic Teams (v1)" IsChecked="True"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="6" Text="DEPLOYMENT CONTEXT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,6"/>
+                    <StackPanel Grid.Row="7" Margin="0,0,0,10">
+                        <RadioButton x:Name="rbAutoContext" GroupName="Context" Content="Smart Auto-Detect (All Users if SYSTEM, else active user)" IsChecked="True"/>
+                        <RadioButton x:Name="rbUserContext" GroupName="Context" Content="User Context (Intune 'User' assignment)"/>
+                        <RadioButton x:Name="rbSystemContext" GroupName="Context" Content="System Context (All profiles under C:\Users)"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="8" Margin="0,0,0,10">
+                        <TextBlock Text="ENDPOINT LOG DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="txtLogDir" Text="C:\Logs\TeamsBackgrounds" FontFamily="Cascadia Mono, Consolas"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="9">
+                        <TextBlock Text="OUTPUT DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,4"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="txtOutputDir" Grid.Column="0" IsReadOnly="True" FontFamily="Cascadia Mono, Consolas" Margin="0,0,8,0"/>
+                            <Button x:Name="btnBrowseOutput" Grid.Column="1" Content="Browse..." Padding="12,5"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 1px Hairline Divider -->
+            <Border Grid.Column="1" Background="{DynamicResource BrushHairline}"/>
+
+            <!-- Right Column: Images List + Selectable Build Console -->
+            <Grid Grid.Column="2" Margin="14,14,20,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="1.35*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="0.75*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Action Toolbar -->
+                <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="12,8" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal">
+                            <Button x:Name="btnAddImages" Content="+ Add Images..." Style="{StaticResource PrimaryButton}" Padding="14,6" Margin="0,0,8,0"/>
+                            <Button x:Name="btnRemoveSelected" Content="Remove Selected" Style="{StaticResource DangerButton}" Padding="12,6" Margin="0,0,8,0"/>
+                            <Button x:Name="btnClearAll" Content="Clear All" Padding="12,6"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Backgrounds: " FontSize="12" Foreground="{DynamicResource BrushTextMuted}"/>
+                            <TextBlock x:Name="lblImageCount" Text="0 images" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Images ListView -->
+                <Border Grid.Row="1" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Padding="4" Margin="0,0,0,10">
+                    <Grid>
+                        <ListView x:Name="lvImages" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource BrushTextPrimary}"
+                                  SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Preview" Width="110">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Image Source="{Binding Thumbnail}" Width="96" Height="54" Stretch="UniformToFill" Margin="2"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="File Name" Width="180" DisplayMemberBinding="{Binding FileName}"/>
+                                    <GridViewColumn Header="Resolution" Width="100" DisplayMemberBinding="{Binding Resolution}"/>
+                                    <GridViewColumn Header="Size" Width="75" DisplayMemberBinding="{Binding FileSize}"/>
+                                    <GridViewColumn Header="Status" Width="110" DisplayMemberBinding="{Binding AspectRatio}"/>
+                                    <GridViewColumn Header="Source Path" Width="180" DisplayMemberBinding="{Binding FullPath}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+
+                        <!-- Empty State Placeholder -->
+                        <StackPanel x:Name="pnlEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Viewbox Width="44" Height="44" HorizontalAlignment="Center" Margin="0,0,0,10">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="{DynamicResource BrushAccent}" Opacity="0.45" Data="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+                                </Canvas>
+                            </Viewbox>
+                            <TextBlock Text="No Teams background images added yet" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource BrushTextSecondary}"/>
+                            <TextBlock Text="Click 'Add Images' to select .PNG or .JPG corporate backgrounds (1920x1080 recommended)" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" HorizontalAlignment="Center" Margin="0,4,0,12"/>
+                            <Button x:Name="btnAddImagesEmpty" Content="+ Select Images" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Padding="18,8"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <TextBlock Grid.Row="2" Text="BUILD CONSOLE &amp; EXPORTED ARTIFACTS (COMMANDS IN INTUNE_CONFIGURATION_GUIDE.TXT)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,6"/>
+
+                <TextBox x:Name="txtBuildLog" Grid.Row="3" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                         FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Background="{DynamicResource BrushLogBg}"
+                         BorderBrush="{DynamicResource BrushCardBorder}" Foreground="{DynamicResource BrushTextSecondary}"
+                         VerticalScrollBarVisibility="Auto" Padding="10,8" VerticalContentAlignment="Top"/>
+            </Grid>
+        </Grid>
+
+        <!-- Band 3: Single-Row Footer -->
         <Border Grid.Row="2" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,1,0,0" Padding="24,12">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -962,14 +813,15 @@ $xaml = @"
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Status & Progress -->
-                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,20,0">
-                    <TextBlock x:Name="lblStatus" Text="Ready. Add background images and click 'Build .intunewin Package'." FontSize="12.5" Foreground="{DynamicResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>
-                    <ProgressBar x:Name="progressBar" Height="5" Margin="0,6,0,0" Background="{DynamicResource BrushCardBorder}" Foreground="{DynamicResource BrushAccent}" BorderThickness="0" Value="0" Visibility="Collapsed"/>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="lblStatus" Text="Ready. Add background images and click 'Build .intunewin Package'." FontSize="12" Foreground="{DynamicResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>
+                    <ProgressBar x:Name="progressBar" Height="4" Margin="0,5,0,0" Background="{DynamicResource BrushCardBorder}" Foreground="{DynamicResource BrushAccent}" BorderThickness="0" Value="0" Visibility="Collapsed"/>
                 </StackPanel>
 
-                <!-- Build Button -->
-                <Button x:Name="btnBuildPackage" Grid.Column="1" Content="Build .intunewin Package" Style="{StaticResource SuccessButton}" FontSize="13.5" Padding="22,9"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="btnOpenOutputDir" Content="Open Output Folder" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" Padding="14,7"/>
+                    <Button x:Name="btnBuildPackage" Content="Build .intunewin Package" Style="{StaticResource SuccessButton}" Padding="18,7"/>
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>
@@ -983,60 +835,52 @@ $Window = [System.Windows.Markup.XamlReader]::Load($reader)
 Initialize-StandardGuiWindow -Window $Window
 
 # Map UI Controls
-$btnThemeToggle = $Window.FindName("BtnThemeToggle")
-$txtThemeLabel = $Window.FindName("TxtThemeLabel")
-$txtAppName = $Window.FindName("txtAppName")
-$txtPublisher = $Window.FindName("txtPublisher")
-$txtVersion = $Window.FindName("txtVersion")
-$txtDescription = $Window.FindName("txtDescription")
-$chkNewTeams = $Window.FindName("chkNewTeams")
-$chkClassicTeams = $Window.FindName("chkClassicTeams")
-$rbAutoContext = $Window.FindName("rbAutoContext")
-$rbUserContext = $Window.FindName("rbUserContext")
-$rbSystemContext = $Window.FindName("rbSystemContext")
-$txtOutputDir = $Window.FindName("txtOutputDir")
-$btnBrowseOutput = $Window.FindName("btnBrowseOutput")
+$btnThemeToggle    = $Window.FindName("BtnThemeToggle")
+$txtThemeLabel     = $Window.FindName("TxtThemeLabel")
+$txtAppName        = $Window.FindName("txtAppName")
+$txtPublisher      = $Window.FindName("txtPublisher")
+$txtVersion        = $Window.FindName("txtVersion")
+$txtDescription    = $Window.FindName("txtDescription")
+$chkNewTeams       = $Window.FindName("chkNewTeams")
+$chkClassicTeams   = $Window.FindName("chkClassicTeams")
+$rbAutoContext     = $Window.FindName("rbAutoContext")
+$rbUserContext     = $Window.FindName("rbUserContext")
+$rbSystemContext   = $Window.FindName("rbSystemContext")
+$txtOutputDir      = $Window.FindName("txtOutputDir")
+$btnBrowseOutput   = $Window.FindName("btnBrowseOutput")
 
-$btnAddImages = $Window.FindName("btnAddImages")
+$btnAddImages      = $Window.FindName("btnAddImages")
 $btnAddImagesEmpty = $Window.FindName("btnAddImagesEmpty")
 $btnRemoveSelected = $Window.FindName("btnRemoveSelected")
-$btnClearAll = $Window.FindName("btnClearAll")
-$lblImageCount = $Window.FindName("lblImageCount")
-$lvImages = $Window.FindName("lvImages")
-$pnlEmptyState = $Window.FindName("pnlEmptyState")
+$btnClearAll       = $Window.FindName("btnClearAll")
+$lblImageCount     = $Window.FindName("lblImageCount")
+$lvImages          = $Window.FindName("lvImages")
+$pnlEmptyState     = $Window.FindName("pnlEmptyState")
+$txtBuildLog       = $Window.FindName("txtBuildLog")
 
-$MainTabs = $Window.FindName("MainTabs")
-$tabIntuneGuidance = $Window.FindName("tabIntuneGuidance")
-$lblPackagePath = $Window.FindName("lblPackagePath")
-$btnOpenOutputDir = $Window.FindName("btnOpenOutputDir")
-$btnCopyPackagePath = $Window.FindName("btnCopyPackagePath")
+$lblStatus         = $Window.FindName("lblStatus")
+$progressBar       = $Window.FindName("progressBar")
+$btnOpenOutputDir  = $Window.FindName("btnOpenOutputDir")
+$btnBuildPackage   = $Window.FindName("btnBuildPackage")
 
-$txtInstallCommand = $Window.FindName("txtInstallCommand")
-$txtUninstallCommand = $Window.FindName("txtUninstallCommand")
-$btnCopyInstallCmd = $Window.FindName("btnCopyInstallCmd")
-$btnCopyUninstallCmd = $Window.FindName("btnCopyUninstallCmd")
-$txtInstallBehavior = $Window.FindName("txtInstallBehavior")
-
-$txtDetectionScriptPreview = $Window.FindName("txtDetectionScriptPreview")
-$btnCopyDetectionScript = $Window.FindName("btnCopyDetectionScript")
-$btnOpenDetectionFile = $Window.FindName("btnOpenDetectionFile")
-
-$lblStatus = $Window.FindName("lblStatus")
-$progressBar = $Window.FindName("progressBar")
-$btnBuildPackage = $Window.FindName("btnBuildPackage")
-
-$txtLogDir = $Window.FindName("txtLogDir")
-$btnOpenLogDir = $Window.FindName("btnOpenLogDir")
-$lblLogDirPath = $Window.FindName("lblLogDirPath")
-$lblInstallLogPath = $Window.FindName("lblInstallLogPath")
-$lblDetectLogPath = $Window.FindName("lblDetectLogPath")
-$lblUninstallLogPath = $Window.FindName("lblUninstallLogPath")
+$txtLogDir         = $Window.FindName("txtLogDir")
 
 # Initialize default values
 $txtOutputDir.Text = $DefaultOutputDir
 $lvImages.ItemsSource = $Global:ImageItems
 $Global:LastBuiltDetectionScriptPath = ""
 $Global:LastBuiltPackagePath = ""
+
+function Write-UiBuildLog {
+    param([string]$Message)
+    $stamp = (Get-Date).ToString("dd/MM/yy HH:mm:ss")
+    $txtBuildLog.AppendText("[$stamp] $Message`r`n")
+    $txtBuildLog.ScrollToEnd()
+    $Window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
+}
+
+Write-UiBuildLog "Ready. Output directory: $DefaultOutputDir"
+Write-UiBuildLog "Add .PNG or .JPG images, then click 'Build .intunewin Package'."
 
 $Script:IsDarkTheme = Get-SystemIsDarkTheme
 $Script:IsSystemThemeAuto = $true
@@ -1185,15 +1029,14 @@ $btnBrowseOutput.Add_Click({
     }
 })
 
-# Context radio button changes update guidance display
 $rbAutoContext.Add_Checked({
-    $txtInstallBehavior.Text = "System (or User)"
+    Write-UiBuildLog "Context set to Smart Auto-Detect (All Users if SYSTEM, else current user)."
 })
 $rbUserContext.Add_Checked({
-    $txtInstallBehavior.Text = "User"
+    Write-UiBuildLog "Context set to User Context."
 })
 $rbSystemContext.Add_Checked({
-    $txtInstallBehavior.Text = "System"
+    Write-UiBuildLog "Context set to System Context (All Users)."
 })
 
 # Function to ensure IntuneWinAppUtil.exe is available
@@ -1801,9 +1644,11 @@ $btnBuildPackage.Add_Click({
     [System.Windows.Forms.Application]::DoEvents()
 
     try {
+        Write-UiBuildLog "Checking IntuneWinAppUtil.exe..."
         # Check IntuneWinAppUtil
         $utilPath = Get-IntuneWinAppUtilPath
         if (-not $utilPath) {
+            Write-UiBuildLog "ERROR: IntuneWinAppUtil.exe could not be located or downloaded."
             [System.Windows.MessageBox]::Show("IntuneWinAppUtil.exe is required to compile the .intunewin package. Build canceled.", "Missing Tool", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error)
             return
         }
@@ -1818,6 +1663,7 @@ $btnBuildPackage.Add_Click({
         New-Item -Path $stagingImages -ItemType Directory -Force | Out-Null
 
         $lblStatus.Text = "Copying background images to package source..."
+        Write-UiBuildLog "Staging $($Global:ImageItems.Count) background image(s)..."
         [System.Windows.Forms.Application]::DoEvents()
 
         $imageNames = @()
@@ -1828,6 +1674,7 @@ $btnBuildPackage.Add_Click({
         }
 
         $lblStatus.Text = "Generating installation, uninstallation, and detection scripts..."
+        Write-UiBuildLog "Generating Install, Uninstall, and Detection PowerShell scripts..."
         [System.Windows.Forms.Application]::DoEvents()
 
         # Generate scripts
@@ -2011,16 +1858,12 @@ FILES IN THIS OUTPUT FOLDER
 "@
         Set-Content -Path $instructionsPath -Value $instructions -Encoding UTF8 -Force
 
-        # Update Intune Guidance tab UI
-        $lblPackagePath.Text = $Global:LastBuiltPackagePath
-        $txtInstallCommand.Text = 'powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File .\Install-TeamsBackgrounds.ps1'
-        $txtUninstallCommand.Text = 'powershell.exe -ExecutionPolicy Bypass -WindowStyle Hidden -File .\Uninstall-TeamsBackgrounds.ps1'
-        $txtInstallBehavior.Text = if ($isUserContext) { "User" } else { "System" }
-        $txtDetectionScriptPreview.Text = $detectScript
-        $lblLogDirPath.Text = $logDir
-        $lblInstallLogPath.Text = Join-Path $logDir "Install.log"
-        $lblDetectLogPath.Text = Join-Path $logDir "Detection.log"
-        $lblUninstallLogPath.Text = Join-Path $logDir "Uninstall.log"
+        # Update Build Console with exported artifacts
+        Write-UiBuildLog "SUCCESS! Built Intune Win32 bundle in: $outputDir"
+        Write-UiBuildLog " - Package     : $Global:LastBuiltPackagePath"
+        Write-UiBuildLog " - Detection   : $outputDetectScript"
+        Write-UiBuildLog " - 5-Step Guide: $instructionsPath"
+        Write-UiBuildLog " - Endpoint Log: $logDir\ (Install.log, Detection.log, Uninstall.log)"
 
         # Write Packager Tool Log
         try {
@@ -2032,14 +1875,12 @@ FILES IN THIS OUTPUT FOLDER
         } catch {}
 
         $lblStatus.Text = "Success! Package created: $([System.IO.Path]::GetFileName($Global:LastBuiltPackagePath))"
-        
-        # Switch to Intune Guidance Tab
-        $MainTabs.SelectedItem = $tabIntuneGuidance
 
-        [System.Windows.MessageBox]::Show("Win32 package successfully created!`n`nFile: $([System.IO.Path]::GetFileName($Global:LastBuiltPackagePath))`n`nReview the 'Intune Deployment Details' tab for the exact command lines and detection rules.", "Package Built Successfully", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
+        [System.Windows.MessageBox]::Show("Win32 package successfully created!`n`nFile: $([System.IO.Path]::GetFileName($Global:LastBuiltPackagePath))`n`nOutput Folder:`n$outputDir`n`nOpen Intune_Configuration_Guide.txt for the 5-step Intune upload wizard values and commands.", "Package Built Successfully", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Information)
 
     } catch {
         $lblStatus.Text = "Error building package."
+        Write-UiBuildLog "ERROR: $_"
         [System.Windows.MessageBox]::Show("An error occurred during build:`n$_", "Build Error", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error)
     } finally {
         $btnBuildPackage.IsEnabled = $true
@@ -2049,53 +1890,8 @@ FILES IN THIS OUTPUT FOLDER
     }
 })
 
-# Copy buttons actions
-$btnCopyInstallCmd.Add_Click({
-    if ($txtInstallCommand.Text) {
-        [System.Windows.Clipboard]::SetText($txtInstallCommand.Text)
-        $lblStatus.Text = "Install command copied to clipboard!"
-    }
-})
-
-$btnCopyUninstallCmd.Add_Click({
-    if ($txtUninstallCommand.Text) {
-        [System.Windows.Clipboard]::SetText($txtUninstallCommand.Text)
-        $lblStatus.Text = "Uninstall command copied to clipboard!"
-    }
-})
-
-$btnCopyDetectionScript.Add_Click({
-    if ($txtDetectionScriptPreview.Text) {
-        [System.Windows.Clipboard]::SetText($txtDetectionScriptPreview.Text)
-        $lblStatus.Text = "Detection script copied to clipboard!"
-    }
-})
-
-$btnCopyPackagePath.Add_Click({
-    if ($Global:LastBuiltPackagePath) {
-        [System.Windows.Clipboard]::SetText($Global:LastBuiltPackagePath)
-        $lblStatus.Text = "Package path copied to clipboard!"
-    }
-})
-
 $btnOpenOutputDir.Add_Click({
     $dir = $txtOutputDir.Text
-    if (Test-Path $dir) {
-        Start-Process explorer.exe -ArgumentList "`"$dir`""
-    }
-})
-
-$btnOpenDetectionFile.Add_Click({
-    if ($Global:LastBuiltDetectionScriptPath -and (Test-Path $Global:LastBuiltDetectionScriptPath)) {
-        Start-Process notepad.exe -ArgumentList "`"$Global:LastBuiltDetectionScriptPath`""
-    }
-})
-
-$btnOpenLogDir.Add_Click({
-    $dir = $txtLogDir.Text.Trim()
-    if (-not (Test-Path $dir)) {
-        try { New-Item -Path $dir -ItemType Directory -Force -ErrorAction Stop | Out-Null } catch {}
-    }
     if (Test-Path $dir) {
         Start-Process explorer.exe -ArgumentList "`"$dir`""
     }

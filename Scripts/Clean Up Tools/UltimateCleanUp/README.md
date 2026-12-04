@@ -64,10 +64,17 @@ UltimateCleanUp/
 
 ## Fast Execute
 
+> [!NOTE]
+> Running via `irm | iex` automatically caches `Start-UltimateCleanUp.ps1` and the 5 cleanup sub-scripts into `%LOCALAPPDATA%\UltimateCleanUp\` so both UAC elevation and the WPF dashboard work seamlessly. To run 100% offline, download/extract the full folder and run `Run-UltimateCleanUp.bat`.
+
 > [!TIP]
 > **Short Branded URL (phnx.it):**
 > ```powershell
 > irm https://phnx.it/ULTCLN1 | iex
+> ```
+> **Full Transparent GitHub Command:**
+> ```powershell
+> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Clean%20Up%20Tools/UltimateCleanUp/Start-UltimateCleanUp.ps1")
 > ```
 
 

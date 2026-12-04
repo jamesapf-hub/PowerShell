@@ -1035,23 +1035,8 @@ if ($NoGui) {
     return
 }
 
-# --- Load WinForms & Drawing Assemblies ---
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-
-# High-DPI Awareness
-if (-not ([System.Management.Automation.PSTypeName]'StudioDpiHelper').Type) {
-    $DpiSignature = @"
-using System;
-using System.Runtime.InteropServices;
-public class StudioDpiHelper {
-    [DllImport("user32.dll")]
-    public static extern bool SetProcessDPIAware();
-}
-"@
-    try { Add-Type -TypeDefinition $DpiSignature -ErrorAction Stop } catch {}
-}
-try { [StudioDpiHelper]::SetProcessDPIAware() | Out-Null } catch {}
+# --- Load WPF & Dialog Assemblies ---
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
 # Painted Windows 11 Chrome Helper
 if (-not ('Win11ChromeHelper' -as [type])) {
@@ -1117,110 +1102,133 @@ function Get-SystemIsDarkTheme {
     return $true
 }
 
-$Script:IsDarkTheme = Get-SystemIsDarkTheme
-if ($Script:IsDarkTheme) {
-    $clrCanvas    = [System.Drawing.Color]::FromArgb(9, 17, 34)     # #091122
-    $clrSurface   = [System.Drawing.Color]::FromArgb(13, 25, 46)    # #0D192E
-    $clrInput     = [System.Drawing.Color]::FromArgb(11, 21, 40)    # #0B1528
-    $clrLog       = [System.Drawing.Color]::FromArgb(5, 10, 20)     # #050A14
-    $clrChrome    = [System.Drawing.Color]::FromArgb(7, 13, 25)     # #070D19
-    $clrBorder    = [System.Drawing.Color]::FromArgb(38, 53, 77)    # #26354D
-    $clrTeal      = [System.Drawing.Color]::FromArgb(45, 212, 191)  # #2DD4BF
-    $clrTealText  = [System.Drawing.Color]::FromArgb(4, 47, 46)     # #042F2E
-    $clrSecBtn    = [System.Drawing.Color]::FromArgb(19, 34, 58)    # #13223A
-    $clrSecBtnFg  = [System.Drawing.Color]::FromArgb(226, 232, 240) # #E2E8F0
-    $clrTextPrim  = [System.Drawing.Color]::FromArgb(248, 250, 252) # #F8FAFC
-    $clrTextSec   = [System.Drawing.Color]::FromArgb(203, 213, 225) # #CBD5E1
-    $clrTextMuted = [System.Drawing.Color]::FromArgb(148, 163, 184) # #94A3B8
-    $clrOk        = [System.Drawing.Color]::FromArgb(52, 211, 153)  # #34D399
-    $clrErr       = [System.Drawing.Color]::FromArgb(248, 113, 113) # #F87171
-    $clrDangerBg  = [System.Drawing.Color]::FromArgb(46, 23, 36)
-    $clrDangerBr  = [System.Drawing.Color]::FromArgb(153, 27, 27)
-    $clrDangerFg  = [System.Drawing.Color]::FromArgb(252, 165, 165) # #FCA5A5
-} else {
-    $clrCanvas    = [System.Drawing.Color]::FromArgb(248, 249, 255) # #F8F9FF
-    $clrSurface   = [System.Drawing.Color]::FromArgb(255, 255, 255) # #FFFFFF
-    $clrInput     = [System.Drawing.Color]::FromArgb(248, 250, 252) # #F8FAFC
-    $clrLog       = [System.Drawing.Color]::FromArgb(241, 245, 249) # #F1F5F9
-    $clrChrome    = [System.Drawing.Color]::FromArgb(255, 255, 255) # #FFFFFF
-    $clrBorder    = [System.Drawing.Color]::FromArgb(203, 213, 225) # #CBD5E1
-    $clrTeal      = [System.Drawing.Color]::FromArgb(37, 99, 235)   # #2563EB
-    $clrTealText  = [System.Drawing.Color]::FromArgb(255, 255, 255) # #FFFFFF
-    $clrSecBtn    = [System.Drawing.Color]::FromArgb(248, 250, 252) # #F8FAFC
-    $clrSecBtnFg  = [System.Drawing.Color]::FromArgb(51, 65, 85)    # #334155
-    $clrTextPrim  = [System.Drawing.Color]::FromArgb(15, 23, 42)    # #0F172A
-    $clrTextSec   = [System.Drawing.Color]::FromArgb(51, 65, 85)    # #334155
-    $clrTextMuted = [System.Drawing.Color]::FromArgb(100, 116, 139) # #64748B
-    $clrOk        = [System.Drawing.Color]::FromArgb(5, 150, 105)   # #059669
-    $clrErr       = [System.Drawing.Color]::FromArgb(220, 38, 38)   # #DC2626
-    $clrDangerBg  = [System.Drawing.Color]::FromArgb(254, 226, 226) # #FEE2E2
-    $clrDangerBr  = [System.Drawing.Color]::FromArgb(239, 68, 68)   # #EF4444
-    $clrDangerFg  = [System.Drawing.Color]::FromArgb(185, 28, 28)   # #B91C1C
-}
-
-# --- Config State ---
-$Config = [ordered]@{
-    Title        = "IT SUPPORT HELPDESK"
-    Phone        = "0800 123 4567"
-    Email        = "support@company.com"
-    Hours        = "Mon-Fri: 08:30 - 17:00"
-    FieldOrder   = "PhoneFirst"
-    Position     = "BottomRight"
-    Size         = "Small"
-    FontFamily   = "Segoe UI"
-    AlwaysOnTop  = $false
-    Opacity      = 0.92
-    AccentColor  = [System.Drawing.Color]::FromArgb(14, 165, 233)
-    BgColor      = [System.Drawing.Color]::FromArgb(26, 32, 44)
-    TextColor    = [System.Drawing.Color]::FromArgb(241, 245, 249)
-    ShowHost     = $true
-    ShowUser     = $true
-    ShowIP       = $true
-    ShowSerial   = $true
-}
-
-# --- Obsidian Dark + Bundled Figtree WinForms Helpers ---
-$Script:UiFontCollection = New-Object System.Drawing.Text.PrivateFontCollection
-$Script:UiFigtreeFamily = $null
-
-function New-UiFont {
-    [CmdletBinding()]
-    param(
-        [float]$Size = 9.5,
-        [System.Drawing.FontStyle]$Style = [System.Drawing.FontStyle]::Regular,
-        [switch]$Monospace
-    )
-    if ($Monospace) {
-        foreach ($monoName in @('Cascadia Mono', 'Consolas', 'Courier New')) {
-            try {
-                return New-Object System.Drawing.Font($monoName, $Size, $Style)
-            } catch {}
-        }
-    }
-    if ($null -ne $Script:UiFigtreeFamily) {
-        try {
-            if ($Script:UiFigtreeFamily.IsStyleAvailable($Style)) {
-                return New-Object System.Drawing.Font($Script:UiFigtreeFamily, $Size, $Style)
-            } elseif ($Script:UiFigtreeFamily.IsStyleAvailable([System.Drawing.FontStyle]::Regular)) {
-                return New-Object System.Drawing.Font($Script:UiFigtreeFamily, $Size, [System.Drawing.FontStyle]::Regular)
-            }
-        } catch {}
-    }
-    return New-Object System.Drawing.Font('Segoe UI', $Size, $Style)
-}
-
-function Initialize-StandardWinForm {
+function Set-StandardGuiTheme {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [System.Windows.Forms.Form]$Form
+        [System.Windows.Window]$Window,
+
+        [Parameter(Mandatory = $true)]
+        [bool]$IsDark,
+
+        [System.Windows.Controls.TextBlock]$ThemeLabel = $null,
+        [bool]$IsSystemAuto = $true
+    )
+
+    $conv = New-Object System.Windows.Media.BrushConverter
+    if ($IsDark) {
+        $canvasBrush = New-Object System.Windows.Media.RadialGradientBrush
+        $canvasBrush.Center = New-Object System.Windows.Point(0.38, 0.0)
+        $canvasBrush.GradientOrigin = New-Object System.Windows.Point(0.38, 0.0)
+        $canvasBrush.RadiusX = 0.95
+        $canvasBrush.RadiusY = 0.9
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#0F1F3D')), 0.0))
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#091122')), 0.52))
+        $canvasBrush.GradientStops.Add((New-Object System.Windows.Media.GradientStop ([System.Windows.Media.ColorConverter]::ConvertFromString('#05070C')), 1.0))
+
+        $map = @{
+            BrushChromeBar     = '#CC070D19'
+            BrushHairline      = '#1CFFFFFF'
+            BrushCardBg        = '#B30D192E'
+            BrushCardBorder    = '#26354D'
+            BrushInputBg       = '#C7070D1A'
+            BrushLogBg         = '#E6050A14'
+            BrushTextPrimary   = '#F8FAFC'
+            BrushTextSecondary = '#CBD5E1'
+            BrushTextMuted     = '#94A3B8'
+            BrushAccent        = '#2DD4BF'
+            BrushAccentHover   = '#5EEAD4'
+            BrushAccentPressed = '#14B8A6'
+            BrushAccentFg      = '#042F2E'
+            BrushAccentTint    = '#242DD4BF'
+            BrushAccentBorder  = '#6B2DD4BF'
+            BrushSecBtnBg      = '#14FFFFFF'
+            BrushSecBtnHover   = '#24FFFFFF'
+            BrushScrollThumb   = '#26354D'
+            BrushDangerBg      = '#7F1D1D'
+            BrushDangerHover   = '#991B1B'
+            BrushDangerBorder  = '#EF4444'
+            BrushDangerFg      = '#FEE2E2'
+            BrushOk            = '#34D399'
+            BrushErr           = '#F87171'
+        }
+    } else {
+        $canvasBrush = $conv.ConvertFromString('#F8F9FF')
+        $map = @{
+            BrushChromeBar     = '#F2FFFFFF'
+            BrushHairline      = '#190F172A'
+            BrushCardBg        = '#FFFFFFFF'
+            BrushCardBorder    = '#CBD5E1'
+            BrushInputBg       = '#F8FAFC'
+            BrushLogBg         = '#F1F5F9'
+            BrushTextPrimary   = '#0F172A'
+            BrushTextSecondary = '#334155'
+            BrushTextMuted     = '#64748B'
+            BrushAccent        = '#2563EB'
+            BrushAccentHover   = '#1D4ED8'
+            BrushAccentPressed = '#1E40AF'
+            BrushAccentFg      = '#FFFFFF'
+            BrushAccentTint    = '#DBEAFE'
+            BrushAccentBorder  = '#592563EB'
+            BrushSecBtnBg      = '#FFFFFF'
+            BrushSecBtnHover   = '#F1F5F9'
+            BrushScrollThumb   = '#CBD5E1'
+            BrushDangerBg      = '#DC2626'
+            BrushDangerHover   = '#B91C1C'
+            BrushDangerBorder  = '#B91C1C'
+            BrushDangerFg      = '#FFFFFF'
+            BrushOk            = '#059669'
+            BrushErr           = '#DC2626'
+        }
+    }
+
+    if ($canvasBrush.CanFreeze) { $canvasBrush.Freeze() }
+    $Window.Background = $canvasBrush
+    $Window.Resources['BrushCanvas'] = $canvasBrush
+    foreach ($key in $map.Keys) {
+        $b = $conv.ConvertFromString($map[$key])
+        if ($b.CanFreeze) { $b.Freeze() }
+        $Window.Resources[$key] = $b
+    }
+
+    if ($null -ne $ThemeLabel) {
+        $modeTag = if ($IsSystemAuto) { 'System' } else { 'Manual' }
+        $toneTag = if ($IsDark) { 'Dark' } else { 'Light' }
+        $ThemeLabel.Text = "Theme: $modeTag ($toneTag)"
+    }
+
+    try {
+        $helper = New-Object System.Windows.Interop.WindowInteropHelper($Window)
+        if ($helper.Handle -ne [IntPtr]::Zero -and ('Win11ChromeHelper' -as [type])) {
+            [Win11ChromeHelper]::ApplyWindowChrome($helper.Handle, $IsDark)
+        }
+    } catch {}
+}
+
+function Initialize-StandardGuiWindow {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [System.Windows.Window]$Window,
+
+        [switch]$PreserveSize
     )
 
     $fontFiles = @('Figtree-Regular.ttf', 'Figtree-SemiBold.ttf', 'Figtree-Bold.ttf')
     $resolvedFontDir = $null
 
-    if ($Script:RootPath) {
-        $probe = $Script:RootPath
+    $searchRoot = if (-not [string]::IsNullOrWhiteSpace($Script:RootPath)) {
+        $Script:RootPath
+    } elseif (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+        $PSScriptRoot
+    } elseif (-not [string]::IsNullOrWhiteSpace($PSCommandPath)) {
+        Split-Path -Path $PSCommandPath -Parent
+    } else {
+        $null
+    }
+
+    if ($searchRoot) {
+        $probe = $searchRoot
         for ($i = 0; $i -lt 5 -and -not [string]::IsNullOrWhiteSpace($probe); $i++) {
             $candidateDir = Join-Path -Path $probe -ChildPath 'assets\fonts'
             if (Test-Path -Path (Join-Path -Path $candidateDir -ChildPath 'Figtree-Regular.ttf') -PathType Leaf) {
@@ -1235,7 +1243,7 @@ function Initialize-StandardWinForm {
         $cacheDir = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'PowerShellGui\fonts'
         try {
             if (-not (Test-Path -Path $cacheDir)) {
-                $null = New-Item -Path $cacheDir -ItemType Directory -Force -ErrorAction Stop
+                New-Item -Path $cacheDir -ItemType Directory -Force -ErrorAction Stop | Out-Null
             }
             $allCached = $true
             foreach ($ff in $fontFiles) {
@@ -1269,491 +1277,623 @@ function Initialize-StandardWinForm {
     }
 
     if ($resolvedFontDir) {
-        foreach ($ff in $fontFiles) {
-            $fullFontPath = Join-Path -Path $resolvedFontDir -ChildPath $ff
-            if (Test-Path -Path $fullFontPath -PathType Leaf) {
-                try {
-                    $Script:UiFontCollection.AddFontFile($fullFontPath)
-                } catch {}
-            }
-        }
-        if ($Script:UiFontCollection.Families.Count -gt 0) {
-            $Script:UiFigtreeFamily = $Script:UiFontCollection.Families | Where-Object { $_.Name -eq 'Figtree' } | Select-Object -First 1
-            if ($null -eq $Script:UiFigtreeFamily) {
-                $Script:UiFigtreeFamily = $Script:UiFontCollection.Families[0]
-            }
-        }
+        $fontUri = ([System.Uri](($resolvedFontDir.TrimEnd('\') + '\'))).AbsoluteUri
+        $Window.FontFamily = New-Object System.Windows.Media.FontFamily ("$($fontUri)#Figtree, Segoe UI Variable, Segoe UI")
+    } else {
+        $Window.FontFamily = New-Object System.Windows.Media.FontFamily ('Segoe UI Variable, Segoe UI')
     }
 
-    $workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-    $targetWidth  = [int][Math]::Round([Math]::Min($workArea.Width - 24,  [Math]::Max(860, [Math]::Min(1440, $workArea.Width * 0.70))))
-    $targetHeight = [int][Math]::Round([Math]::Min($workArea.Height - 24, [Math]::Max(640, [Math]::Min(900,  $workArea.Height * 0.80))))
+    if (-not $PreserveSize) {
+        $workArea = [System.Windows.SystemParameters]::WorkArea
+        $targetWidth  = [Math]::Round([Math]::Min($workArea.Width - 24,  [Math]::Max(860, [Math]::Min(1440, $workArea.Width * 0.70))))
+        $targetHeight = [Math]::Round([Math]::Min($workArea.Height - 24, [Math]::Max(640, [Math]::Min(900,  $workArea.Height * 0.80))))
 
-    $Form.StartPosition   = [System.Windows.Forms.FormStartPosition]::Manual
-    $Form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::Sizable
-    $Form.MaximizeBox     = $true
-    $Form.Size            = New-Object System.Drawing.Size($targetWidth, $targetHeight)
-    $Form.MinimumSize     = New-Object System.Drawing.Size([Math]::Min(860, $targetWidth), [Math]::Min(640, $targetHeight))
-    $left = [int][Math]::Round($workArea.Left + (($workArea.Width - $targetWidth) / 2))
-    $top  = [int][Math]::Round($workArea.Top + (($workArea.Height - $targetHeight) / 2))
-    $Form.Location        = New-Object System.Drawing.Point($left, $top)
-    $Form.BackColor       = $clrCanvas
-    $Form.ForeColor       = $clrTextPrim
-    $Form.Font            = New-UiFont -Size 9.5
-}
-
-function New-BorderedPanel {
-    param([int]$PaddingAll = 14)
-    $outer = New-Object System.Windows.Forms.Panel
-    $outer.BackColor = $clrBorder
-    $outer.Padding = New-Object System.Windows.Forms.Padding(1)
-    $inner = New-Object System.Windows.Forms.Panel
-    $inner.Dock = [System.Windows.Forms.DockStyle]::Fill
-    $inner.BackColor = $clrSurface
-    $inner.Padding = New-Object System.Windows.Forms.Padding($PaddingAll)
-    $outer.Controls.Add($inner)
-    return @{ Outer = $outer; Inner = $inner }
-}
-
-function Set-InputStyle {
-    param($Ctrl)
-    $Ctrl.BackColor = $clrInput
-    $Ctrl.ForeColor = $clrTextPrim
-    if ($Ctrl -is [System.Windows.Forms.TextBox]) {
-        $Ctrl.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
-    } elseif ($Ctrl -is [System.Windows.Forms.ComboBox]) {
-        $Ctrl.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+        $Window.WindowStartupLocation = [System.Windows.WindowStartupLocation]::Manual
+        $Window.Width      = $targetWidth
+        $Window.Height     = $targetHeight
+        $Window.MinWidth   = [Math]::Min(860, [int]$targetWidth)
+        $Window.MinHeight  = [Math]::Min(640, [int]$targetHeight)
+        $Window.Left       = [Math]::Round($workArea.Left + (($workArea.Width - $targetWidth) / 2))
+        $Window.Top        = [Math]::Round($workArea.Top + (($workArea.Height - $targetHeight) / 2))
+        $Window.ResizeMode = [System.Windows.ResizeMode]::CanResize
     }
 }
 
-# --- Form Setup ---
-$studio = New-Object System.Windows.Forms.Form
-$studio.Text = "IT Support Overlay Studio v1.2.0"
-Initialize-StandardWinForm -Form $studio
-$studio.Add_HandleCreated({
-    try {
-        if ('Win11ChromeHelper' -as [type]) {
-            [Win11ChromeHelper]::ApplyWindowChrome($studio.Handle, $Script:IsDarkTheme)
-        }
-    } catch {}
-})
-
-# --- Header ---
-$headerPanel = New-Object System.Windows.Forms.Panel
-$headerPanel.Dock      = [System.Windows.Forms.DockStyle]::Top
-$headerPanel.Height    = 64
-$headerPanel.BackColor = $clrChrome
-$headerPanel.Padding   = New-Object System.Windows.Forms.Padding(20, 10, 20, 10)
-$studio.Controls.Add($headerPanel)
-
-$headerBorder = New-Object System.Windows.Forms.Panel
-$headerBorder.Dock = [System.Windows.Forms.DockStyle]::Bottom
-$headerBorder.Height = 1
-$headerBorder.BackColor = $clrBorder
-$headerPanel.Controls.Add($headerBorder)
-
-$headerTitle = New-Object System.Windows.Forms.Label
-$headerTitle.Text      = "IT Support Overlay Studio"
-$headerTitle.Font      = New-UiFont -Size 14.5 -Style ([System.Drawing.FontStyle]::Bold)
-$headerTitle.ForeColor = $clrTextPrim
-$headerTitle.Location  = New-Object System.Drawing.Point(20, 10)
-$headerTitle.AutoSize  = $true
-$headerPanel.Controls.Add($headerTitle)
-
-$headerSub = New-Object System.Windows.Forms.Label
-$headerSub.Text      = "Customize design, preview live, and export Intune (.intunewin) package"
-$headerSub.Font      = New-UiFont -Size 9
-$headerSub.ForeColor = $clrTextMuted
-$headerSub.Location  = New-Object System.Drawing.Point(20, 35)
-$headerSub.AutoSize  = $true
-$headerPanel.Controls.Add($headerSub)
-
-# --- Single-Row Footer ---
-$footerPanel = New-Object System.Windows.Forms.Panel
-$footerPanel.Dock = [System.Windows.Forms.DockStyle]::Bottom
-$footerPanel.Height = 58
-$footerPanel.BackColor = $clrChrome
-$studio.Controls.Add($footerPanel)
-
-$footerBorder = New-Object System.Windows.Forms.Panel
-$footerBorder.Dock = [System.Windows.Forms.DockStyle]::Top
-$footerBorder.Height = 1
-$footerBorder.BackColor = $clrBorder
-$footerPanel.Controls.Add($footerBorder)
-
-$footerTable = New-Object System.Windows.Forms.TableLayoutPanel
-$footerTable.Dock = [System.Windows.Forms.DockStyle]::Fill
-$footerTable.Padding = New-Object System.Windows.Forms.Padding(20, 10, 20, 10)
-$footerTable.ColumnCount = 2
-$footerTable.RowCount = 1
-[void]$footerTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
-[void]$footerTable.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::AutoSize)))
-$footerPanel.Controls.Add($footerTable)
-
-$lblStatus = New-Object System.Windows.Forms.Label
-$lblStatus.Dock      = [System.Windows.Forms.DockStyle]::Fill
-$lblStatus.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-$lblStatus.AutoEllipsis = $true
-$lblStatus.ForeColor = $clrTextMuted
-$lblStatus.Font      = New-UiFont -Size 9
-$lblStatus.Text      = "Ready. Adjust overlay properties and export to Intune."
-$footerTable.Controls.Add($lblStatus, 0, 0)
-
-$footerActions = New-Object System.Windows.Forms.FlowLayoutPanel
-$footerActions.AutoSize = $true
-$footerActions.FlowDirection = [System.Windows.Forms.FlowDirection]::LeftToRight
-$footerActions.WrapContents = $false
-$footerActions.Margin = New-Object System.Windows.Forms.Padding(12, 0, 0, 0)
-$footerTable.Controls.Add($footerActions, 1, 0)
-
-$btnOpenOutput = New-Object System.Windows.Forms.Button
-$btnOpenOutput.Text      = "Open Output Folder"
-$btnOpenOutput.Size      = New-Object System.Drawing.Size(150, 34)
-$btnOpenOutput.Margin    = New-Object System.Windows.Forms.Padding(0, 0, 10, 0)
-$btnOpenOutput.BackColor = $clrSecBtn
-$btnOpenOutput.ForeColor = $clrSecBtnFg
-$btnOpenOutput.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnOpenOutput.FlatAppearance.BorderSize = 1
-$btnOpenOutput.FlatAppearance.BorderColor = $clrBorder
-$btnOpenOutput.Font      = New-UiFont -Size 9 -Style ([System.Drawing.FontStyle]::Bold)
-$btnOpenOutput.Cursor    = [System.Windows.Forms.Cursors]::Hand
-$footerActions.Controls.Add($btnOpenOutput)
-
-$btnExport = New-Object System.Windows.Forms.Button
-$btnExport.Text      = "Export and Build Intune Package"
-$btnExport.Size      = New-Object System.Drawing.Size(245, 34)
-$btnExport.Margin    = New-Object System.Windows.Forms.Padding(0)
-$btnExport.BackColor = $clrTeal
-$btnExport.ForeColor = $clrTealText
-$btnExport.Font      = New-UiFont -Size 9.5 -Style ([System.Drawing.FontStyle]::Bold)
-$btnExport.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnExport.FlatAppearance.BorderSize = 0
-$btnExport.Cursor    = [System.Windows.Forms.Cursors]::Hand
-$footerActions.Controls.Add($btnExport)
-
-# --- Main 2-Column Split ---
-$mainSplit = New-Object System.Windows.Forms.TableLayoutPanel
-$mainSplit.Dock = [System.Windows.Forms.DockStyle]::Fill
-$mainSplit.BackColor = $clrCanvas
-$mainSplit.Padding = New-Object System.Windows.Forms.Padding(18, 14, 18, 14)
-$mainSplit.ColumnCount = 2
-$mainSplit.RowCount = 1
-[void]$mainSplit.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 52)))
-[void]$mainSplit.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 48)))
-[void]$mainSplit.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
-$studio.Controls.Add($mainSplit)
-$mainSplit.BringToFront()
-
-$leftWrap = New-BorderedPanel -PaddingAll 14
-$leftWrap.Outer.Dock = [System.Windows.Forms.DockStyle]::Fill
-$leftWrap.Outer.Margin = New-Object System.Windows.Forms.Padding(0, 0, 10, 0)
-$mainSplit.Controls.Add($leftWrap.Outer, 0, 0)
-$leftPanel = $leftWrap.Inner
-$leftPanel.AutoScroll = $true
-
-$rightWrap = New-BorderedPanel -PaddingAll 14
-$rightWrap.Outer.Dock = [System.Windows.Forms.DockStyle]::Fill
-$rightWrap.Outer.Margin = New-Object System.Windows.Forms.Padding(10, 0, 0, 0)
-$mainSplit.Controls.Add($rightWrap.Outer, 1, 0)
-$rightPanel = $rightWrap.Inner
-
-function Add-SectionLabel ($parent, $text, $yPos) {
-    $lbl = New-Object System.Windows.Forms.Label
-    $lbl.Text      = $text
-    $lbl.Font      = New-UiFont -Size 9.5 -Style ([System.Drawing.FontStyle]::Bold)
-    $lbl.ForeColor = $clrTeal
-    $lbl.Location  = New-Object System.Drawing.Point(12, $yPos)
-    $lbl.AutoSize  = $true
-    $parent.Controls.Add($lbl)
+function ConvertTo-WpfBrush {
+    param([Parameter(Mandatory = $true)][System.Drawing.Color]$Color)
+    $mediaColor = [System.Windows.Media.Color]::FromArgb($Color.A, $Color.R, $Color.G, $Color.B)
+    $brush = New-Object System.Windows.Media.SolidColorBrush($mediaColor)
+    if ($brush.CanFreeze) { $brush.Freeze() }
+    return $brush
 }
 
-# --- LEFT PANEL: CONTROLS ---
+function Get-ContrastWpfBrush {
+    param([Parameter(Mandatory = $true)][System.Drawing.Color]$Color)
+    $luma = (0.299 * $Color.R) + (0.587 * $Color.G) + (0.114 * $Color.B)
+    $fg = if ($luma -ge 150) { '#0F172A' } else { '#F8FAFC' }
+    $brush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString($fg)
+    if ($brush.CanFreeze) { $brush.Freeze() }
+    return $brush
+}
 
-# Section 1: Content and Typography
-Add-SectionLabel $leftPanel "1. CONTENT & TYPOGRAPHY" 10
+# --- Config State ---
+$Config = [ordered]@{
+    Title        = "IT SUPPORT HELPDESK"
+    Phone        = "0800 123 4567"
+    Email        = "support@company.com"
+    Hours        = "Mon-Fri: 08:30 - 17:00"
+    FieldOrder   = "PhoneFirst"
+    Position     = "BottomRight"
+    Size         = "Small"
+    FontFamily   = "Segoe UI"
+    AlwaysOnTop  = $false
+    Opacity      = 0.92
+    AccentColor  = [System.Drawing.Color]::FromArgb(14, 165, 233)
+    BgColor      = [System.Drawing.Color]::FromArgb(26, 32, 44)
+    TextColor    = [System.Drawing.Color]::FromArgb(241, 245, 249)
+    ShowHost     = $true
+    ShowUser     = $true
+    ShowIP       = $true
+    ShowSerial   = $true
+}
 
-# Title Text
-$lblTitle = New-Object System.Windows.Forms.Label
-$lblTitle.Text = "Header Title:"; $lblTitle.ForeColor = $clrTextSec; $lblTitle.Location = New-Object System.Drawing.Point(12, 38); $lblTitle.AutoSize = $true; $leftPanel.Controls.Add($lblTitle)
-$txtTitle = New-Object System.Windows.Forms.TextBox
-$txtTitle.Text = $Config.Title; $txtTitle.Location = New-Object System.Drawing.Point(130, 35); $txtTitle.Size = New-Object System.Drawing.Size(295, 24)
-$txtTitle.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $txtTitle; $leftPanel.Controls.Add($txtTitle)
+[xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Desktop Overlay Studio v2.1.0"
+        WindowStartupLocation="Manual"
+        ResizeMode="CanResize"
+        Background="#091122"
+        Foreground="{DynamicResource BrushTextPrimary}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="BrushCanvas" Color="#091122"/>
+        <SolidColorBrush x:Key="BrushChromeBar" Color="#CC070D19"/>
+        <SolidColorBrush x:Key="BrushHairline" Color="#1CFFFFFF"/>
+        <SolidColorBrush x:Key="BrushCardBg" Color="#B30D192E"/>
+        <SolidColorBrush x:Key="BrushCardBorder" Color="#26354D"/>
+        <SolidColorBrush x:Key="BrushInputBg" Color="#C7070D1A"/>
+        <SolidColorBrush x:Key="BrushLogBg" Color="#E6050A14"/>
+        <SolidColorBrush x:Key="BrushTextPrimary" Color="#F8FAFC"/>
+        <SolidColorBrush x:Key="BrushTextSecondary" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BrushTextMuted" Color="#94A3B8"/>
+        <SolidColorBrush x:Key="BrushAccent" Color="#2DD4BF"/>
+        <SolidColorBrush x:Key="BrushAccentHover" Color="#5EEAD4"/>
+        <SolidColorBrush x:Key="BrushAccentPressed" Color="#14B8A6"/>
+        <SolidColorBrush x:Key="BrushAccentFg" Color="#042F2E"/>
+        <SolidColorBrush x:Key="BrushAccentTint" Color="#242DD4BF"/>
+        <SolidColorBrush x:Key="BrushAccentBorder" Color="#6B2DD4BF"/>
+        <SolidColorBrush x:Key="BrushSecBtnBg" Color="#14FFFFFF"/>
+        <SolidColorBrush x:Key="BrushSecBtnHover" Color="#24FFFFFF"/>
+        <SolidColorBrush x:Key="BrushScrollThumb" Color="#26354D"/>
+        <SolidColorBrush x:Key="BrushDangerBg" Color="#7F1D1D"/>
+        <SolidColorBrush x:Key="BrushDangerHover" Color="#991B1B"/>
+        <SolidColorBrush x:Key="BrushDangerBorder" Color="#EF4444"/>
+        <SolidColorBrush x:Key="BrushDangerFg" Color="#FEE2E2"/>
+        <SolidColorBrush x:Key="BrushOk" Color="#34D399"/>
+        <SolidColorBrush x:Key="BrushErr" Color="#F87171"/>
 
-# Phone
-$lblPhone = New-Object System.Windows.Forms.Label
-$lblPhone.Text = "Support Phone:"; $lblPhone.ForeColor = $clrTextSec; $lblPhone.Location = New-Object System.Drawing.Point(12, 68); $lblPhone.AutoSize = $true; $leftPanel.Controls.Add($lblPhone)
-$txtPhone = New-Object System.Windows.Forms.TextBox
-$txtPhone.Text = $Config.Phone; $txtPhone.Location = New-Object System.Drawing.Point(130, 65); $txtPhone.Size = New-Object System.Drawing.Size(295, 24)
-$txtPhone.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $txtPhone; $leftPanel.Controls.Add($txtPhone)
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="{DynamicResource BrushScrollThumb}" CornerRadius="4" Margin="1"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Email
-$lblEmail = New-Object System.Windows.Forms.Label
-$lblEmail.Text = "Support Email:"; $lblEmail.ForeColor = $clrTextSec; $lblEmail.Location = New-Object System.Drawing.Point(12, 98); $lblEmail.AutoSize = $true; $leftPanel.Controls.Add($lblEmail)
-$txtEmail = New-Object System.Windows.Forms.TextBox
-$txtEmail.Text = $Config.Email; $txtEmail.Location = New-Object System.Drawing.Point(130, 95); $txtEmail.Size = New-Object System.Drawing.Size(295, 24)
-$txtEmail.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $txtEmail; $leftPanel.Controls.Add($txtEmail)
+        <Style x:Key="PrimaryCtaStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource BrushAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushAccentFg}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushAccentHover}"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushAccentPressed}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Hours (Optional)
-$lblHours = New-Object System.Windows.Forms.Label
-$lblHours.Text = "Support Hours:"; $lblHours.ForeColor = $clrTextSec; $lblHours.Location = New-Object System.Drawing.Point(12, 128); $lblHours.AutoSize = $true; $leftPanel.Controls.Add($lblHours)
-$txtHours = New-Object System.Windows.Forms.TextBox
-$txtHours.Text = $Config.Hours; $txtHours.Location = New-Object System.Drawing.Point(130, 125); $txtHours.Size = New-Object System.Drawing.Size(295, 24)
-$txtHours.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $txtHours; $leftPanel.Controls.Add($txtHours)
+        <Style x:Key="SecondaryBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource BrushSecBtnBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSecondary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushSecBtnHover}"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Font Family Combo
-$lblFont = New-Object System.Windows.Forms.Label
-$lblFont.Text = "Font Family:"; $lblFont.ForeColor = $clrTextSec; $lblFont.Location = New-Object System.Drawing.Point(12, 158); $lblFont.AutoSize = $true; $leftPanel.Controls.Add($lblFont)
-$comboFont = New-Object System.Windows.Forms.ComboBox
-$comboFont.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-$null = $comboFont.Items.AddRange(@("Segoe UI", "Consolas", "Tahoma"))
-$comboFont.SelectedItem = "Segoe UI"
-$comboFont.Location = New-Object System.Drawing.Point(130, 155); $comboFont.Size = New-Object System.Drawing.Size(295, 24)
-$comboFont.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $comboFont; $leftPanel.Controls.Add($comboFont)
+        <Style x:Key="DangerBtnStyle" TargetType="Button">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Background" Value="{DynamicResource BrushDangerBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushDangerFg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource BrushDangerHover}"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Field Order Combo
-$lblOrder = New-Object System.Windows.Forms.Label
-$lblOrder.Text = "Field Order:"; $lblOrder.ForeColor = $clrTextSec; $lblOrder.Location = New-Object System.Drawing.Point(12, 188); $lblOrder.AutoSize = $true; $leftPanel.Controls.Add($lblOrder)
-$comboOrder = New-Object System.Windows.Forms.ComboBox
-$comboOrder.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-$null = $comboOrder.Items.AddRange(@("Phone First (Phone then Email)", "Email First (Email then Phone)"))
-$comboOrder.SelectedIndex = 0
-$comboOrder.Location = New-Object System.Drawing.Point(130, 185); $comboOrder.Size = New-Object System.Drawing.Size(295, 24)
-$comboOrder.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $comboOrder; $leftPanel.Controls.Add($comboOrder)
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource BrushAccent}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="TxtBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
+                            <ScrollViewer x:Name="PART_ContentHost"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="TxtBorder" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Section 2: Colors & Theme
-Add-SectionLabel $leftPanel "2. THEME COLORS & OPACITY" 222
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="{DynamicResource BrushCardBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushAccentTint}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BrushAccentTint}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Accent Color Picker Button
-$btnAccent = New-Object System.Windows.Forms.Button
-$btnAccent.Text      = "Accent Color"
-$btnAccent.Location  = New-Object System.Drawing.Point(12, 248)
-$btnAccent.Size      = New-Object System.Drawing.Size(125, 28)
-$btnAccent.BackColor = $Config.AccentColor
-$btnAccent.ForeColor = [System.Drawing.Color]::White
-$btnAccent.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnAccent.FlatAppearance.BorderSize = 1
-$btnAccent.FlatAppearance.BorderColor = $clrBorder
-$leftPanel.Controls.Add($btnAccent)
+        <Style TargetType="ComboBox">
+            <Setter Property="Background" Value="{DynamicResource BrushInputBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Focusable="False" ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="CmbBorder" Background="{DynamicResource BrushInputBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="5" Padding="8,0,8,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <ContentPresenter Grid.Column="0" Content="{TemplateBinding Content}"/>
+                                                <Path Grid.Column="1" VerticalAlignment="Center" Fill="{DynamicResource BrushTextMuted}" Data="M 0 0 L 4 4 L 8 0 Z"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="CmbBorder" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="8,0,24,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="200" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="5" Margin="0,2,0,0">
+                                    <ScrollViewer SnapsToDevicePixels="True">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
-# Background Color Picker Button
-$btnBg = New-Object System.Windows.Forms.Button
-$btnBg.Text      = "Background"
-$btnBg.Location  = New-Object System.Drawing.Point(147, 248)
-$btnBg.Size      = New-Object System.Drawing.Size(125, 28)
-$btnBg.BackColor = $Config.BgColor
-$btnBg.ForeColor = [System.Drawing.Color]::White
-$btnBg.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnBg.FlatAppearance.BorderSize = 1
-$btnBg.FlatAppearance.BorderColor = $clrBorder
-$leftPanel.Controls.Add($btnBg)
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource BrushTextSecondary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
 
-# Text Color Picker Button
-$btnText = New-Object System.Windows.Forms.Button
-$btnText.Text      = "Text Color"
-$btnText.Location  = New-Object System.Drawing.Point(282, 248)
-$btnText.Size      = New-Object System.Drawing.Size(125, 28)
-$btnText.BackColor = $Config.TextColor
-$btnText.ForeColor = [System.Drawing.Color]::Black
-$btnText.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnText.FlatAppearance.BorderSize = 1
-$btnText.FlatAppearance.BorderColor = $clrBorder
-$leftPanel.Controls.Add($btnText)
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-# Opacity Slider
-$lblOpacity = New-Object System.Windows.Forms.Label
-$lblOpacity.Text = "Card Opacity (92%):"; $lblOpacity.ForeColor = $clrTextSec; $lblOpacity.Location = New-Object System.Drawing.Point(12, 290); $lblOpacity.AutoSize = $true; $leftPanel.Controls.Add($lblOpacity)
-$trackOpacity = New-Object System.Windows.Forms.TrackBar
-$trackOpacity.Minimum = 60; $trackOpacity.Maximum = 100; $trackOpacity.Value = 92
-$trackOpacity.BackColor = $clrSurface
-$trackOpacity.Location = New-Object System.Drawing.Point(150, 284); $trackOpacity.Size = New-Object System.Drawing.Size(275, 40)
-$trackOpacity.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-$leftPanel.Controls.Add($trackOpacity)
+        <!-- Band 1: Tool-Only Header + System Theme Toggle -->
+        <Border Grid.Row="0" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,0,0,1" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Desktop Overlay Studio" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"/>
+                        <Border Margin="10,0,0,0" Background="{DynamicResource BrushAccentTint}" BorderBrush="{DynamicResource BrushAccentBorder}" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+                            <TextBlock Text="v2.1.0" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Design, live-preview, and compile Intune Win32 (.intunewin) IT support desktop overlays" FontSize="12" Foreground="{DynamicResource BrushTextMuted}" Margin="0,2,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnThemeToggle" Grid.Column="1" Style="{StaticResource SecondaryBtnStyle}" VerticalAlignment="Center" ToolTip="Follows Windows system light/dark theme automatically; click to toggle.">
+                    <TextBlock x:Name="TxtThemeLabel" Text="Theme: System (Dark)"/>
+                </Button>
+            </Grid>
+        </Border>
 
-# Section 3: Placement, Sizing & Z-Order Layer
-Add-SectionLabel $leftPanel "3. PLACEMENT, SIZING & Z-ORDER" 334
+        <!-- Band 2: Flush 2-Column Workspace (Zero Scroll) -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.05*"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="0.95*"/>
+            </Grid.ColumnDefinitions>
 
-# Position Combo
-$lblPos = New-Object System.Windows.Forms.Label
-$lblPos.Text = "Screen Corner:"; $lblPos.ForeColor = $clrTextSec; $lblPos.Location = New-Object System.Drawing.Point(12, 362); $lblPos.AutoSize = $true; $leftPanel.Controls.Add($lblPos)
-$comboPos = New-Object System.Windows.Forms.ComboBox
-$comboPos.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-$null = $comboPos.Items.AddRange(@("BottomRight", "TopRight", "BottomLeft", "TopLeft"))
-$comboPos.SelectedItem = "BottomRight"
-$comboPos.Location = New-Object System.Drawing.Point(130, 359); $comboPos.Size = New-Object System.Drawing.Size(295, 24)
-$comboPos.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $comboPos; $leftPanel.Controls.Add($comboPos)
+            <!-- Left Column: Configuration Inputs -->
+            <Border Grid.Column="0" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Margin="20,14,14,14" Padding="16,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-# Widget Size Combo
-$lblSize = New-Object System.Windows.Forms.Label
-$lblSize.Text = "Widget Size:"; $lblSize.ForeColor = $clrTextSec; $lblSize.Location = New-Object System.Drawing.Point(12, 394); $lblSize.AutoSize = $true; $leftPanel.Controls.Add($lblSize)
-$comboSize = New-Object System.Windows.Forms.ComboBox
-$comboSize.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-$null = $comboSize.Items.AddRange(@("Small (310 x 160 px)", "Medium (380 x 200 px)", "Large (460 x 240 px)"))
-$comboSize.SelectedIndex = 0
-$comboSize.Location = New-Object System.Drawing.Point(130, 391); $comboSize.Size = New-Object System.Drawing.Size(295, 24)
-$comboSize.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $comboSize; $leftPanel.Controls.Add($comboSize)
+                    <!-- Section 1 -->
+                    <TextBlock Grid.Row="0" Text="1. CONTENT &amp; TYPOGRAPHY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,8"/>
+                    <Grid Grid.Row="1" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-# Z-Order Layer Combo
-$lblLayer = New-Object System.Windows.Forms.Label
-$lblLayer.Text = "Z-Order Layer:"; $lblLayer.ForeColor = $clrTextSec; $lblLayer.Location = New-Object System.Drawing.Point(12, 426); $lblLayer.AutoSize = $true; $leftPanel.Controls.Add($lblLayer)
-$comboLayer = New-Object System.Windows.Forms.ComboBox
-$comboLayer.DropDownStyle = [System.Windows.Forms.ComboBoxStyle]::DropDownList
-$null = $comboLayer.Items.AddRange(@("Desktop Background (Behind Apps)", "Always On Top"))
-$comboLayer.SelectedIndex = 0
-$comboLayer.Location = New-Object System.Drawing.Point(130, 423); $comboLayer.Size = New-Object System.Drawing.Size(295, 24)
-$comboLayer.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $comboLayer; $leftPanel.Controls.Add($comboLayer)
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,6">
+                            <TextBlock Text="Header Title" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtTitle"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,6">
+                            <TextBlock Text="Support Phone" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtPhone"/>
+                        </StackPanel>
 
-# Section 4: System Fields Toggle
-Add-SectionLabel $leftPanel "4. VISIBLE DIAGNOSTIC FIELDS" 464
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,6">
+                            <TextBlock Text="Support Email" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtEmail"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,6">
+                            <TextBlock Text="Support Hours" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtHours"/>
+                        </StackPanel>
 
-$chkHost = New-Object System.Windows.Forms.CheckBox
-$chkHost.Text = "Host Name"; $chkHost.Checked = $true; $chkHost.ForeColor = $clrTextSec; $chkHost.Location = New-Object System.Drawing.Point(14, 492); $chkHost.AutoSize = $true; $leftPanel.Controls.Add($chkHost)
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <TextBlock Text="Overlay Font" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <ComboBox x:Name="CmbFont">
+                                <ComboBoxItem Content="Segoe UI"/>
+                                <ComboBoxItem Content="Consolas"/>
+                                <ComboBoxItem Content="Tahoma"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <TextBlock Text="Field Order" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <ComboBox x:Name="CmbOrder">
+                                <ComboBoxItem Content="Phone First (Phone then Email)"/>
+                                <ComboBoxItem Content="Email First (Email then Phone)"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
 
-$chkUser = New-Object System.Windows.Forms.CheckBox
-$chkUser.Text = "User Name"; $chkUser.Checked = $true; $chkUser.ForeColor = $clrTextSec; $chkUser.Location = New-Object System.Drawing.Point(116, 492); $chkUser.AutoSize = $true; $leftPanel.Controls.Add($chkUser)
+                    <!-- Section 2 -->
+                    <TextBlock Grid.Row="2" Text="2. THEME COLORS &amp; OPACITY" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,2,0,8"/>
+                    <Grid Grid.Row="3" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-$chkIP = New-Object System.Windows.Forms.CheckBox
-$chkIP.Text = "IPv4 Address"; $chkIP.Checked = $true; $chkIP.ForeColor = $clrTextSec; $chkIP.Location = New-Object System.Drawing.Point(218, 492); $chkIP.AutoSize = $true; $leftPanel.Controls.Add($chkIP)
+                        <Button x:Name="BtnAccent" Grid.Row="0" Grid.Column="0" Height="28" Content="Accent Color" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand"/>
+                        <Button x:Name="BtnBg" Grid.Row="0" Grid.Column="2" Height="28" Content="Background" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand"/>
+                        <Button x:Name="BtnText" Grid.Row="0" Grid.Column="4" Height="28" Content="Text Color" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" FontSize="11.5" FontWeight="SemiBold" Cursor="Hand"/>
 
-$chkSerial = New-Object System.Windows.Forms.CheckBox
-$chkSerial.Text = "Serial Number"; $chkSerial.Checked = $true; $chkSerial.ForeColor = $clrTextSec; $chkSerial.Location = New-Object System.Drawing.Point(324, 492); $chkSerial.AutoSize = $true; $leftPanel.Controls.Add($chkSerial)
+                        <Grid Grid.Row="1" Grid.ColumnSpan="5" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblOpacity" Grid.Column="0" Text="Card Opacity (92%):" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Slider x:Name="SliderOpacity" Grid.Column="1" Minimum="60" Maximum="100" Value="92" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
 
-# Section 5: Output Folder
-Add-SectionLabel $leftPanel "5. OUTPUT FOLDER" 530
+                    <!-- Section 3 -->
+                    <TextBlock Grid.Row="4" Text="3. PLACEMENT, SIZING &amp; Z-ORDER" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,2,0,8"/>
+                    <Grid Grid.Row="5" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Screen Corner" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <ComboBox x:Name="CmbPos">
+                                <ComboBoxItem Content="BottomRight"/>
+                                <ComboBoxItem Content="TopRight"/>
+                                <ComboBoxItem Content="BottomLeft"/>
+                                <ComboBoxItem Content="TopLeft"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Widget Size" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <ComboBox x:Name="CmbSize">
+                                <ComboBoxItem Content="Small (310 x 160 px)"/>
+                                <ComboBoxItem Content="Medium (380 x 200 px)"/>
+                                <ComboBoxItem Content="Large (460 x 240 px)"/>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Z-Order Layer" FontSize="11.5" Foreground="{DynamicResource BrushTextMuted}" Margin="0,0,0,3"/>
+                            <ComboBox x:Name="CmbLayer">
+                                <ComboBoxItem Content="Desktop Background (Behind Apps)"/>
+                                <ComboBoxItem Content="Always On Top"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
 
-$txtOutputDir = New-Object System.Windows.Forms.TextBox
-$txtOutputDir.Text = $Script:DefaultOutputDir
-$txtOutputDir.Location = New-Object System.Drawing.Point(12, 558)
-$txtOutputDir.Size = New-Object System.Drawing.Size(320, 24)
-$txtOutputDir.Font = New-UiFont -Size 8.5 -Monospace
-$txtOutputDir.Anchor = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Left -bor [System.Windows.Forms.AnchorStyles]::Right
-Set-InputStyle $txtOutputDir
-$leftPanel.Controls.Add($txtOutputDir)
+                    <!-- Section 4 -->
+                    <TextBlock Grid.Row="6" Text="4. VISIBLE DIAGNOSTIC FIELDS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,2,0,8"/>
+                    <Grid Grid.Row="7" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <CheckBox x:Name="ChkHost" Grid.Column="0" Content="Host Name" IsChecked="True"/>
+                        <CheckBox x:Name="ChkUser" Grid.Column="1" Content="User Name" IsChecked="True"/>
+                        <CheckBox x:Name="ChkIP" Grid.Column="2" Content="IPv4 Address" IsChecked="True"/>
+                        <CheckBox x:Name="ChkSerial" Grid.Column="3" Content="Serial Number" IsChecked="True"/>
+                    </Grid>
 
-$btnBrowseOutput = New-Object System.Windows.Forms.Button
-$btnBrowseOutput.Text      = "Browse..."
-$btnBrowseOutput.Location  = New-Object System.Drawing.Point(338, 557)
-$btnBrowseOutput.Size      = New-Object System.Drawing.Size(87, 26)
-$btnBrowseOutput.Anchor    = [System.Windows.Forms.AnchorStyles]::Top -bor [System.Windows.Forms.AnchorStyles]::Right
-$btnBrowseOutput.BackColor = $clrSecBtn
-$btnBrowseOutput.ForeColor = $clrSecBtnFg
-$btnBrowseOutput.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnBrowseOutput.FlatAppearance.BorderSize = 1
-$btnBrowseOutput.FlatAppearance.BorderColor = $clrBorder
-$btnBrowseOutput.Font      = New-UiFont -Size 8.5 -Style ([System.Drawing.FontStyle]::Bold)
-$btnBrowseOutput.Cursor    = [System.Windows.Forms.Cursors]::Hand
-$leftPanel.Controls.Add($btnBrowseOutput)
+                    <!-- Section 5 -->
+                    <TextBlock Grid.Row="8" Text="5. OUTPUT FOLDER" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,2,0,6"/>
+                    <Grid Grid.Row="9">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="TxtOutputDir" Grid.Column="0" FontFamily="Cascadia Mono, Consolas" Margin="0,0,8,0"/>
+                        <Button x:Name="BtnBrowseOutput" Grid.Column="1" Style="{StaticResource SecondaryBtnStyle}" Content="Browse..." Height="28"/>
+                    </Grid>
+                </Grid>
+            </Border>
 
-# --- RIGHT PANEL: LIVE PREVIEW & TEST CONTROLS ---
-$rightLayout = New-Object System.Windows.Forms.TableLayoutPanel
-$rightLayout.Dock = [System.Windows.Forms.DockStyle]::Fill
-$rightLayout.ColumnCount = 1
-$rightLayout.RowCount = 4
-[void]$rightLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize)))
-[void]$rightLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 64)))
-[void]$rightLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize)))
-[void]$rightLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 36)))
-$rightPanel.Controls.Add($rightLayout)
+            <!-- 1px Hairline Divider -->
+            <Border Grid.Column="1" Background="{DynamicResource BrushHairline}"/>
 
-$lblPreviewHead = New-Object System.Windows.Forms.Label
-$lblPreviewHead.Text = "LIVE INTERACTIVE PREVIEW"
-$lblPreviewHead.Font = New-UiFont -Size 9.5 -Style ([System.Drawing.FontStyle]::Bold)
-$lblPreviewHead.ForeColor = $clrTeal
-$lblPreviewHead.AutoSize = $true
-$lblPreviewHead.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 8)
-$rightLayout.Controls.Add($lblPreviewHead, 0, 0)
+            <!-- Right Column: Live Preview + Test Controls + Artifacts Console -->
+            <Border Grid.Column="2" Background="{DynamicResource BrushCardBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="8" Margin="14,14,20,14" Padding="16,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="1.35*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="0.85*"/>
+                    </Grid.RowDefinitions>
 
-# Preview Box Container
-$previewOuter = New-Object System.Windows.Forms.Panel
-$previewOuter.Dock = [System.Windows.Forms.DockStyle]::Fill
-$previewOuter.BackColor = $clrBorder
-$previewOuter.Padding = New-Object System.Windows.Forms.Padding(1)
-$previewOuter.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 12)
-$rightLayout.Controls.Add($previewOuter, 0, 1)
+                    <TextBlock Grid.Row="0" Text="LIVE INTERACTIVE PREVIEW" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,8"/>
 
-$previewBox = New-Object System.Windows.Forms.Panel
-$previewBox.Dock = [System.Windows.Forms.DockStyle]::Fill
-$previewBox.BackColor = $clrLog
-$previewOuter.Controls.Add($previewBox)
+                    <Border x:Name="PreviewStage" Grid.Row="1" Background="{DynamicResource BrushLogBg}" BorderBrush="{DynamicResource BrushCardBorder}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+                        <Border x:Name="PreviewCard" Width="310" Height="160" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="4" ClipToBounds="True">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="4"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <Border x:Name="PreviewAccent" Grid.Row="0"/>
+                                <TextBlock x:Name="PreviewText" Grid.Row="1" Padding="12,10" TextWrapping="NoWrap"/>
+                            </Grid>
+                        </Border>
+                    </Border>
 
-# Embedded Preview Card Form
-$previewCard = New-Object System.Windows.Forms.Panel
-$previewCard.Size      = New-Object System.Drawing.Size(320, 160)
-$previewCard.Location  = New-Object System.Drawing.Point(29, 35)
-$previewCard.BackColor = $Config.BgColor
-$previewBox.Controls.Add($previewCard)
+                    <Grid Grid.Row="2" Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.6*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BtnTest" Grid.Column="0" Style="{StaticResource SecondaryBtnStyle}" Content="Test Live Overlay on Desktop"/>
+                        <Button x:Name="BtnCloseTest" Grid.Column="2" Style="{StaticResource DangerBtnStyle}" Content="Stop Overlay"/>
+                    </Grid>
 
-$previewAccent = New-Object System.Windows.Forms.Panel
-$previewAccent.Height    = 4
-$previewAccent.Dock      = [System.Windows.Forms.DockStyle]::Top
-$previewAccent.BackColor = $Config.AccentColor
-$previewCard.Controls.Add($previewAccent)
+                    <TextBlock Grid.Row="3" Text="BUNDLE ARTIFACTS &amp; CONSOLE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Margin="0,0,0,6"/>
 
-$previewLabel = New-Object System.Windows.Forms.Label
-$previewLabel.Dock      = [System.Windows.Forms.DockStyle]::Fill
-$previewLabel.ForeColor = $Config.TextColor
-$previewLabel.Font      = New-Object System.Drawing.Font("Segoe UI", 9)
-$previewLabel.Padding   = New-Object System.Windows.Forms.Padding(10, 8, 10, 8)
-$previewCard.Controls.Add($previewLabel)
+                    <TextBox x:Name="TxtOutputInfo" Grid.Row="4" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Background="{DynamicResource BrushLogBg}" BorderBrush="{DynamicResource BrushCardBorder}" Foreground="{DynamicResource BrushTextSecondary}" Padding="10,8" VerticalContentAlignment="Top"/>
+                </Grid>
+            </Border>
+        </Grid>
 
-# Test Buttons Row
-$testRow = New-Object System.Windows.Forms.TableLayoutPanel
-$testRow.Dock = [System.Windows.Forms.DockStyle]::Fill
-$testRow.AutoSize = $true
-$testRow.ColumnCount = 2
-$testRow.RowCount = 1
-$testRow.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 12)
-[void]$testRow.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 65)))
-[void]$testRow.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 35)))
-$rightLayout.Controls.Add($testRow, 0, 2)
+        <!-- Band 3: Single-Row Footer (Left Status | Right Horizontal Cluster) -->
+        <Border Grid.Row="2" Background="{DynamicResource BrushChromeBar}" BorderBrush="{DynamicResource BrushHairline}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TxtStatus" Grid.Column="0" VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMuted}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,16,0" Text="Ready. Adjust overlay properties and export to Intune."/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="BtnOpenOutput" Style="{StaticResource SecondaryBtnStyle}" Content="Open Output Folder" Margin="0,0,10,0"/>
+                    <Button x:Name="BtnExport" Style="{StaticResource PrimaryCtaStyle}" Content="Export and Build Intune Package"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
+'@
 
-$btnTest = New-Object System.Windows.Forms.Button
-$btnTest.Text      = "Test Live Overlay on Desktop"
-$btnTest.Dock      = [System.Windows.Forms.DockStyle]::Fill
-$btnTest.Height    = 36
-$btnTest.Margin    = New-Object System.Windows.Forms.Padding(0, 0, 8, 0)
-$btnTest.BackColor = $clrSecBtn
-$btnTest.ForeColor = $clrSecBtnFg
-$btnTest.Font      = New-UiFont -Size 9 -Style ([System.Drawing.FontStyle]::Bold)
-$btnTest.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnTest.FlatAppearance.BorderSize = 1
-$btnTest.FlatAppearance.BorderColor = $clrBorder
-$btnTest.Cursor    = [System.Windows.Forms.Cursors]::Hand
-$testRow.Controls.Add($btnTest, 0, 0)
+$reader = New-Object System.Xml.XmlNodeReader $xaml
+$window = [System.Windows.Markup.XamlReader]::Load($reader)
+Initialize-StandardGuiWindow -Window $window
 
-$btnCloseTest = New-Object System.Windows.Forms.Button
-$btnCloseTest.Text      = "Stop Overlay"
-$btnCloseTest.Dock      = [System.Windows.Forms.DockStyle]::Fill
-$btnCloseTest.Height    = 36
-$btnCloseTest.Margin    = New-Object System.Windows.Forms.Padding(0)
-$btnCloseTest.BackColor = $clrDangerBg
-$btnCloseTest.ForeColor = $clrDangerFg
-$btnCloseTest.Font      = New-UiFont -Size 9 -Style ([System.Drawing.FontStyle]::Bold)
-$btnCloseTest.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-$btnCloseTest.FlatAppearance.BorderSize = 1
-$btnCloseTest.FlatAppearance.BorderColor = $clrDangerBr
-$btnCloseTest.Cursor    = [System.Windows.Forms.Cursors]::Hand
-$testRow.Controls.Add($btnCloseTest, 1, 0)
+# Map controls
+$btnThemeToggle  = $window.FindName('BtnThemeToggle')
+$txtThemeLabel   = $window.FindName('TxtThemeLabel')
+$txtTitle        = $window.FindName('TxtTitle')
+$txtPhone        = $window.FindName('TxtPhone')
+$txtEmail        = $window.FindName('TxtEmail')
+$txtHours        = $window.FindName('TxtHours')
+$cmbFont         = $window.FindName('CmbFont')
+$cmbOrder        = $window.FindName('CmbOrder')
+$btnAccent       = $window.FindName('BtnAccent')
+$btnBg           = $window.FindName('BtnBg')
+$btnText         = $window.FindName('BtnText')
+$lblOpacity      = $window.FindName('LblOpacity')
+$sliderOpacity   = $window.FindName('SliderOpacity')
+$cmbPos          = $window.FindName('CmbPos')
+$cmbSize         = $window.FindName('CmbSize')
+$cmbLayer        = $window.FindName('CmbLayer')
+$chkHost         = $window.FindName('ChkHost')
+$chkUser         = $window.FindName('ChkUser')
+$chkIP           = $window.FindName('ChkIP')
+$chkSerial       = $window.FindName('ChkSerial')
+$txtOutputDir    = $window.FindName('TxtOutputDir')
+$btnBrowseOutput = $window.FindName('BtnBrowseOutput')
+$previewCard     = $window.FindName('PreviewCard')
+$previewAccent   = $window.FindName('PreviewAccent')
+$previewText     = $window.FindName('PreviewText')
+$btnTest         = $window.FindName('BtnTest')
+$btnCloseTest    = $window.FindName('BtnCloseTest')
+$txtOutputInfo   = $window.FindName('TxtOutputInfo')
+$txtStatus       = $window.FindName('TxtStatus')
+$btnOpenOutput   = $window.FindName('BtnOpenOutput')
+$btnExport       = $window.FindName('BtnExport')
 
-# Bundle Artifacts Console
-$txtOutputInfo = New-Object System.Windows.Forms.TextBox
-$txtOutputInfo.Dock = [System.Windows.Forms.DockStyle]::Fill
-$txtOutputInfo.Multiline = $true
-$txtOutputInfo.ReadOnly = $true
-$txtOutputInfo.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical
-$txtOutputInfo.BackColor = $clrLog
-$txtOutputInfo.ForeColor = $clrTextSec
-$txtOutputInfo.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
-$txtOutputInfo.Font = New-UiFont -Size 8.5 -Monospace
-$rightLayout.Controls.Add($txtOutputInfo, 0, 3)
+# Initialize values
+$txtTitle.Text       = $Config.Title
+$txtPhone.Text       = $Config.Phone
+$txtEmail.Text       = $Config.Email
+$txtHours.Text       = $Config.Hours
+$cmbFont.SelectedIndex  = 0
+$cmbOrder.SelectedIndex = 0
+$cmbPos.SelectedIndex   = 0
+$cmbSize.SelectedIndex  = 0
+$cmbLayer.SelectedIndex = 0
+$txtOutputDir.Text   = $Script:DefaultOutputDir
+
+function Update-ColorSwatches {
+    $btnAccent.Background = ConvertTo-WpfBrush -Color $Config.AccentColor
+    $btnAccent.Foreground = Get-ContrastWpfBrush -Color $Config.AccentColor
+    $btnBg.Background     = ConvertTo-WpfBrush -Color $Config.BgColor
+    $btnBg.Foreground     = Get-ContrastWpfBrush -Color $Config.BgColor
+    $btnText.Background   = ConvertTo-WpfBrush -Color $Config.TextColor
+    $btnText.Foreground   = Get-ContrastWpfBrush -Color $Config.TextColor
+}
 
 function Update-OutputInfoText {
     param([string]$ExtraLine = '')
@@ -1782,60 +1922,59 @@ function Update-OutputInfoText {
     $txtOutputInfo.Text = ($lines -join "`r`n")
 }
 
-# Function to Update Preview Card Text & Colors
 function Update-Preview {
     $Config.Title       = $txtTitle.Text
     $Config.Phone       = $txtPhone.Text
     $Config.Email       = $txtEmail.Text
     $Config.Hours       = $txtHours.Text
-    $Config.FieldOrder  = if ($comboOrder.SelectedIndex -eq 1) { "EmailFirst" } else { "PhoneFirst" }
-    $Config.FontFamily  = if ($comboFont.SelectedItem) { $comboFont.SelectedItem } else { "Segoe UI" }
-    $Config.Size        = switch ($comboSize.SelectedIndex) {
+    $Config.FieldOrder  = if ($cmbOrder.SelectedIndex -eq 1) { "EmailFirst" } else { "PhoneFirst" }
+    $fontChoice = if ($cmbFont.SelectedItem -is [System.Windows.Controls.ComboBoxItem]) { [string]$cmbFont.SelectedItem.Content } else { "Segoe UI" }
+    $Config.FontFamily  = $fontChoice
+    $Config.Size        = switch ($cmbSize.SelectedIndex) {
         1 { "Medium" }
         2 { "Large" }
         default { "Small" }
     }
-    $Config.Opacity     = ($trackOpacity.Value / 100.0)
-    $Config.Position    = $comboPos.SelectedItem
-    $Config.AlwaysOnTop = ($comboLayer.SelectedIndex -eq 1)
-    $Config.ShowHost    = $chkHost.Checked
-    $Config.ShowUser    = $chkUser.Checked
-    $Config.ShowIP      = $chkIP.Checked
-    $Config.ShowSerial  = $chkSerial.Checked
+    $opacityPct = [int][Math]::Round($sliderOpacity.Value)
+    $Config.Opacity     = ($opacityPct / 100.0)
+    $posChoice = if ($cmbPos.SelectedItem -is [System.Windows.Controls.ComboBoxItem]) { [string]$cmbPos.SelectedItem.Content } else { "BottomRight" }
+    $Config.Position    = $posChoice
+    $Config.AlwaysOnTop = ($cmbLayer.SelectedIndex -eq 1)
+    $Config.ShowHost    = ($chkHost.IsChecked -eq $true)
+    $Config.ShowUser    = ($chkUser.IsChecked -eq $true)
+    $Config.ShowIP      = ($chkIP.IsChecked -eq $true)
+    $Config.ShowSerial  = ($chkSerial.IsChecked -eq $true)
 
-    $lblOpacity.Text = "Card Opacity ($($trackOpacity.Value)%):"
+    $lblOpacity.Text = "Card Opacity ($opacityPct%):"
 
-    # Color & Card Updates
-    $previewCard.BackColor   = $Config.BgColor
-    $previewAccent.BackColor = $Config.AccentColor
-    $previewLabel.ForeColor  = $Config.TextColor
+    $previewCard.Background   = ConvertTo-WpfBrush -Color $Config.BgColor
+    $previewCard.Opacity      = $Config.Opacity
+    $previewAccent.Background = ConvertTo-WpfBrush -Color $Config.AccentColor
+    $previewText.Foreground   = ConvertTo-WpfBrush -Color $Config.TextColor
 
     switch ($Config.Size) {
         "Medium" {
             $cardW = 350; $cardH = 180
-            $pFontSize = 10.0
+            $pFontSize = 12.5
             $dashSep = "----------------------------------------------------"
         }
         "Large" {
-            $cardW = 366; $cardH = 200
-            $pFontSize = 11.0
-            $dashSep = "------------------------------------------------------------------"
+            $cardW = 380; $cardH = 200
+            $pFontSize = 13.5
+            $dashSep = "----------------------------------------------------------"
         }
-        default { # Small
-            $cardW = 320; $cardH = 160
-            $pFontSize = 9.0
+        default {
+            $cardW = 310; $cardH = 160
+            $pFontSize = 11.5
             $dashSep = "-----------------------------------------------"
         }
     }
 
-    $previewCard.Size = New-Object System.Drawing.Size($cardW, $cardH)
-    $px = [Math]::Max(8, [int](($previewBox.ClientSize.Width - $cardW) / 2))
-    $py = [Math]::Max(8, [int](($previewBox.ClientSize.Height - $cardH) / 2))
-    $previewCard.Location = New-Object System.Drawing.Point($px, $py)
+    $previewCard.Width  = $cardW
+    $previewCard.Height = $cardH
+    $previewText.FontFamily = New-Object System.Windows.Media.FontFamily ($Config.FontFamily)
+    $previewText.FontSize   = $pFontSize
 
-    $previewLabel.Font = try { New-Object System.Drawing.Font($Config.FontFamily, $pFontSize) } catch { New-Object System.Drawing.Font("Segoe UI", $pFontSize) }
-
-    # Build Preview String
     $lines = @()
     $lines += $Config.Title.ToUpper()
     $lines += $dashSep
@@ -1862,35 +2001,62 @@ function Update-Preview {
     if ($Config.ShowSerial) { $detailFields += "Serial: ABC12345" }
     if ($detailFields.Count -gt 0) { $lines += ($detailFields -join "  |  ") }
 
-    $previewLabel.Text = ($lines -join "`n")
+    $previewText.Text = ($lines -join "`n")
 }
 
-$previewBox.Add_Resize({ Update-Preview })
+# Theme initialization + live Windows light/dark tracking
+$Script:IsDarkTheme = Get-SystemIsDarkTheme
+$Script:IsSystemThemeAuto = $true
+Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $true
 
-# Attach Live Update Events
+$window.Add_SourceInitialized({
+    Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $Script:IsSystemThemeAuto
+})
+
+$userPrefHandler = [Microsoft.Win32.UserPreferenceChangedEventHandler]{
+    param($sender, $e)
+    if ($e.Category -eq [Microsoft.Win32.UserPreferenceCategory]::General -and $Script:IsSystemThemeAuto) {
+        $window.Dispatcher.Invoke([Action]{
+            $Script:IsDarkTheme = Get-SystemIsDarkTheme
+            Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $true
+        })
+    }
+}
+[Microsoft.Win32.SystemEvents]::add_UserPreferenceChanged($userPrefHandler)
+$window.Add_Closed({
+    try { [Microsoft.Win32.SystemEvents]::remove_UserPreferenceChanged($userPrefHandler) } catch {}
+})
+
+$btnThemeToggle.Add_Click({
+    $Script:IsSystemThemeAuto = $false
+    $Script:IsDarkTheme = -not $Script:IsDarkTheme
+    Set-StandardGuiTheme -Window $window -IsDark $Script:IsDarkTheme -ThemeLabel $txtThemeLabel -IsSystemAuto $false
+})
+
+# Attach live update events
 $txtTitle.Add_TextChanged({ Update-Preview })
 $txtPhone.Add_TextChanged({ Update-Preview })
 $txtEmail.Add_TextChanged({ Update-Preview })
 $txtHours.Add_TextChanged({ Update-Preview })
-$comboFont.Add_SelectedIndexChanged({ Update-Preview })
-$comboOrder.Add_SelectedIndexChanged({ Update-Preview })
-$comboSize.Add_SelectedIndexChanged({ Update-Preview })
-$trackOpacity.Add_ValueChanged({ Update-Preview })
-$comboPos.Add_SelectedIndexChanged({ Update-Preview })
-$comboLayer.Add_SelectedIndexChanged({ Update-Preview })
-$chkHost.Add_CheckedChanged({ Update-Preview })
-$chkUser.Add_CheckedChanged({ Update-Preview })
-$chkIP.Add_CheckedChanged({ Update-Preview })
-$chkSerial.Add_CheckedChanged({ Update-Preview })
+$cmbFont.Add_SelectionChanged({ Update-Preview })
+$cmbOrder.Add_SelectionChanged({ Update-Preview })
+$cmbPos.Add_SelectionChanged({ Update-Preview })
+$cmbSize.Add_SelectionChanged({ Update-Preview })
+$cmbLayer.Add_SelectionChanged({ Update-Preview })
+$sliderOpacity.Add_ValueChanged({ Update-Preview })
+$chkHost.Add_Checked({ Update-Preview });   $chkHost.Add_Unchecked({ Update-Preview })
+$chkUser.Add_Checked({ Update-Preview });   $chkUser.Add_Unchecked({ Update-Preview })
+$chkIP.Add_Checked({ Update-Preview });     $chkIP.Add_Unchecked({ Update-Preview })
+$chkSerial.Add_Checked({ Update-Preview }); $chkSerial.Add_Unchecked({ Update-Preview })
 $txtOutputDir.Add_TextChanged({ Update-OutputInfoText })
 
-# Color Pickers
+# Color pickers
 $btnAccent.Add_Click({
     $cd = New-Object System.Windows.Forms.ColorDialog
     $cd.Color = $Config.AccentColor
     if ($cd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         $Config.AccentColor = $cd.Color
-        $btnAccent.BackColor = $cd.Color
+        Update-ColorSwatches
         Update-Preview
     }
 })
@@ -1900,7 +2066,7 @@ $btnBg.Add_Click({
     $cd.Color = $Config.BgColor
     if ($cd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         $Config.BgColor = $cd.Color
-        $btnBg.BackColor = $cd.Color
+        Update-ColorSwatches
         Update-Preview
     }
 })
@@ -1910,7 +2076,7 @@ $btnText.Add_Click({
     $cd.Color = $Config.TextColor
     if ($cd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
         $Config.TextColor = $cd.Color
-        $btnText.BackColor = $cd.Color
+        Update-ColorSwatches
         Update-Preview
     }
 })
@@ -1927,8 +2093,7 @@ $btnBrowseOutput.Add_Click({
     }
 })
 
-# --- ACTION HANDLERS ---
-
+# Action handlers
 $btnOpenOutput.Add_Click({
     $outputFolder = $txtOutputDir.Text.Trim()
     if ([string]::IsNullOrWhiteSpace($outputFolder)) {
@@ -1949,16 +2114,15 @@ $btnCloseTest.Add_Click({
             Where-Object { $_.CommandLine -like "*Start-ITOverlay.ps1*" } |
             ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {} }
 
-        $lblStatus.Text = "Live test overlay stopped."
-        $lblStatus.ForeColor = $clrErr
+        $txtStatus.Text = "Live test overlay stopped."
+        $txtStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrushErr')
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("Error stopping test overlay:`n`n$_", "Error", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+        [System.Windows.MessageBox]::Show("Error stopping test overlay:`n`n$_", "Error", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
 $btnTest.Add_Click({
     try {
-        # Close any previous live test overlay processes first
         try {
             $procs = try { Get-CimInstance -ClassName Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop } catch { @() }
             $procs |
@@ -1974,10 +2138,10 @@ $btnTest.Add_Click({
         Write-Utf8NoBomFile -Path $previewScript -Content $previewCode
 
         Start-Process -FilePath 'powershell.exe' -ArgumentList "-WindowStyle Hidden -ExecutionPolicy Bypass -File `"$previewScript`"" -WindowStyle Hidden
-        $lblStatus.Text = "Live test overlay active on desktop."
-        $lblStatus.ForeColor = $clrTeal
+        $txtStatus.Text = "Live test overlay active on desktop."
+        $txtStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrushAccent')
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("Error testing live overlay:`n`n$_", "Test Error", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+        [System.Windows.MessageBox]::Show("Error testing live overlay:`n`n$_", "Test Error", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
@@ -1990,33 +2154,34 @@ $btnExport.Add_Click({
             $txtOutputDir.Text = $targetOutput
         }
 
-        $lblStatus.Text = "Packaging Intune Win32 bundle..."
-        $lblStatus.ForeColor = $clrTeal
-        $studio.Refresh()
+        $txtStatus.Text = "Packaging Intune Win32 bundle..."
+        $txtStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrushAccent')
+        $window.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Render)
 
         $result = Invoke-OverlayIntuneBuild -Config $Config -OutputDirectory $targetOutput
 
-        $lblStatus.Text = "SUCCESS! Package, Detection Script & Instructions exported to $($result.OutputDirectory)"
-        $lblStatus.ForeColor = $clrOk
+        $txtStatus.Text = "SUCCESS! Package, Detection Script & Instructions exported to $($result.OutputDirectory)"
+        $txtStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrushOk')
         Update-OutputInfoText -ExtraLine ("Last Build: v$($result.BuildVersion) at " + (Get-Date -Format 'dd/MM/yy HH:mm:ss'))
 
-        [System.Windows.Forms.MessageBox]::Show(
-            "Custom design saved & Intune Package compiled successfully!`n`nVersion: $($result.BuildVersion)`nOutput Folder Contents:`n  • Install-ITOverlay.intunewin (App Package)`n  • Detect-ITOverlay.ps1 (Intune Custom Detection Script)`n  • Intune-Deployment-Instructions.txt (Install / Uninstall Commands)`n`nOutput Folder Location:`n$($result.OutputDirectory)",
+        [System.Windows.MessageBox]::Show(
+            "Custom design saved & Intune Package compiled successfully!`n`nVersion: $($result.BuildVersion)`nOutput Folder Contents:`n  - Install-ITOverlay.intunewin (App Package)`n  - Detect-ITOverlay.ps1 (Intune Custom Detection Script)`n  - Intune-Deployment-Instructions.txt (5-Step Deployment Guide)`n`nOutput Folder Location:`n$($result.OutputDirectory)",
             "Build Success",
-            [System.Windows.Forms.MessageBoxButtons]::OK,
-            [System.Windows.Forms.MessageBoxIcon]::Information
-        )
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Information
+        ) | Out-Null
     } catch {
         Write-StudioLog "Export error: $_" 'ERROR'
-        $lblStatus.Text = "Error during export: $_"
-        $lblStatus.ForeColor = $clrErr
-        [System.Windows.Forms.MessageBox]::Show("Error during export:`n`n$_", "Export Error", [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Error)
+        $txtStatus.Text = "Error during export: $_"
+        $txtStatus.SetResourceReference([System.Windows.Controls.TextBlock]::ForegroundProperty, 'BrushErr')
+        [System.Windows.MessageBox]::Show("Error during export:`n`n$_", "Export Error", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Error) | Out-Null
     }
 })
 
-# Initial Render
+# Initial render
+Update-ColorSwatches
 Update-OutputInfoText
 Update-Preview
 
-# Show Application
-[System.Windows.Forms.Application]::Run($studio)
+# Show WPF Studio
+$window.ShowDialog() | Out-Null

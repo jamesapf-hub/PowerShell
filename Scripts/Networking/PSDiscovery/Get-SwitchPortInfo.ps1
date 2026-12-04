@@ -190,10 +190,14 @@ try {
     # 3. Check and import PSDiscoveryProtocol dependency
     Write-ScriptLog -Message "Checking for PSDiscoveryProtocol module dependency..." -LogFile $LogFile -Level INFO
     
-    $LocalModulePath = Join-Path $ScriptDir "Modules\PSDiscoveryProtocol\PSDiscoveryProtocol.psd1"
+    $LocalModulePath = if (-not [string]::IsNullOrWhiteSpace($ScriptDir)) {
+        Join-Path $ScriptDir "Modules\PSDiscoveryProtocol\PSDiscoveryProtocol.psd1"
+    } else {
+        $null
+    }
     $ModuleLoaded = $false
     
-    if (Test-Path $LocalModulePath) {
+    if ($LocalModulePath -and (Test-Path $LocalModulePath)) {
         try {
             Import-Module $LocalModulePath -Force -ErrorAction Stop
             $ModuleLoaded = $true

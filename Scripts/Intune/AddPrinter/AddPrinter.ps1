@@ -16,11 +16,24 @@
 
 # Ensure Single-Threaded Apartment (STA) mode required for PresentationFramework (WPF)
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
-    $relaunchPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name } else { $PSCommandPath }
-    if ($relaunchPath) {
-        Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$relaunchPath`""
-        exit
+    $relaunchPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $null
     }
+    if (-not $relaunchPath -or -not (Test-Path -Path $relaunchPath -PathType Leaf)) {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $cacheRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'IntuneAddPrinter'
+        if (-not (Test-Path -Path $cacheRoot)) {
+            $null = New-Item -Path $cacheRoot -ItemType Directory -Force
+        }
+        $relaunchPath = Join-Path -Path $cacheRoot -ChildPath 'AddPrinter.ps1'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Intune/AddPrinter/AddPrinter.ps1' -OutFile $relaunchPath -UseBasicParsing -ErrorAction Stop
+    }
+    Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$relaunchPath`""
+    exit
 }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms

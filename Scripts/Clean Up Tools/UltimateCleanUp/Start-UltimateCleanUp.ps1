@@ -28,38 +28,65 @@ param (
     [switch]$Gui
 )
 
-# Set base parameters
-try {
-    if (-not [string]::IsNullOrWhiteSpace($MyInvocation.MyCommand.Definition)) {
-        $PSScriptRoot = Split-Path -Parent -Path $MyInvocation.MyCommand.Definition -ErrorAction Stop
+# Resolve local repository root or self-bootstrap to %LOCALAPPDATA%\UltimateCleanUp when run via irm | iex
+$LocalRoot = $null
+if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot) -and ($PSScriptRoot -notmatch '^iex')) {
+    $LocalRoot = $PSScriptRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and ($PSCommandPath -notmatch '^iex')) {
+    $LocalRoot = Split-Path -Parent -Path $PSCommandPath
+} elseif (-not [string]::IsNullOrWhiteSpace($MyInvocation.MyCommand.Path) -and ($MyInvocation.MyCommand.Path -notmatch '^iex')) {
+    $LocalRoot = Split-Path -Parent -Path $MyInvocation.MyCommand.Path
+}
+
+$localScriptsDir = if ($LocalRoot) { Join-Path -Path $LocalRoot -ChildPath 'Scripts' } else { $null }
+$hasLocalSubScripts = ($localScriptsDir -and (Test-Path -LiteralPath $localScriptsDir -PathType Container) -and (@(Get-ChildItem -Path $localScriptsDir -Filter '*.ps1' -File -ErrorAction SilentlyContinue).Count -gt 0))
+
+if ($hasLocalSubScripts) {
+    $Script:WorkspaceRoot = $LocalRoot
+    $ScriptsFolder = $localScriptsDir
+    $LauncherPath = if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath -PathType Leaf)) {
+        $PSCommandPath
     } else {
-        $PSScriptRoot = ""
+        Join-Path -Path $LocalRoot -ChildPath 'Start-UltimateCleanUp.ps1'
     }
-} catch {
-    $PSScriptRoot = ""
-}
+} else {
+    $Script:WorkspaceRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'UltimateCleanUp'
+    $ScriptsFolder = Join-Path -Path $Script:WorkspaceRoot -ChildPath 'Scripts'
+    $LauncherPath = Join-Path -Path $Script:WorkspaceRoot -ChildPath 'Start-UltimateCleanUp.ps1'
 
-# CRITICAL SAFETY GUARD: Prevent script from running in memory via iex
-if ([string]::IsNullOrEmpty($PSScriptRoot) -or $PSScriptRoot -match "^iex") {
-    Write-Host ""
-    Write-Host "==========================================================" -ForegroundColor Red
-    Write-Host "CRITICAL ERROR: UltimateCleanUp Cannot Be Run From Memory!" -ForegroundColor Red
-    Write-Host "==========================================================" -ForegroundColor Red
-    Write-Host "UltimateCleanUp is a packaged utility that requires local" -ForegroundColor Yellow
-    Write-Host "copies of all sub-scripts to build its dashboard." -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "Please use the 'Package & Download' feature in the portal" -ForegroundColor White
-    Write-Host "to download the entire UltimateCleanUp folder, extract it," -ForegroundColor White
-    Write-Host "and double-click Run-UltimateCleanUp.bat locally." -ForegroundColor White
-    Write-Host "==========================================================" -ForegroundColor Red
-    exit 1
-}
+    Write-Host "[*] Bootstrapping UltimateCleanUp package to $Script:WorkspaceRoot..." -ForegroundColor Cyan
+    try {
+        if (-not (Test-Path -LiteralPath $ScriptsFolder)) {
+            New-Item -ItemType Directory -Path $ScriptsFolder -Force -ErrorAction Stop | Out-Null
+        }
 
-$ScriptsFolder = Join-Path -Path $PSScriptRoot -ChildPath "Scripts"
+        $rawBase = 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Clean%20Up%20Tools/UltimateCleanUp'
+        $subFiles = @(
+            '01_SystemTempCleaner.ps1',
+            '03_CleanAdobeOrphanInstallers.ps1',
+            '04_ClearWindowsUpdateCache.ps1',
+            '05_RemoveOldUserProfiles.ps1',
+            '06_TidyUpWindows11.ps1'
+        )
 
-# Ensure Scripts folder exists
-if (-not (Test-Path $ScriptsFolder)) {
-    New-Item -ItemType Directory -Path $ScriptsFolder | Out-Null
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $prevProgress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        try {
+            Invoke-WebRequest -Uri "$rawBase/Start-UltimateCleanUp.ps1" -OutFile $LauncherPath -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+            foreach ($sf in $subFiles) {
+                $dest = Join-Path -Path $ScriptsFolder -ChildPath $sf
+                Invoke-WebRequest -Uri "$rawBase/Scripts/$sf" -OutFile $dest -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+            }
+        } finally {
+            $ProgressPreference = $prevProgress
+        }
+        Write-Host "[+] Cached UltimateCleanUp launcher and $($subFiles.Count) cleanup modules." -ForegroundColor Green
+    } catch {
+        Write-Host "[!] Failed to bootstrap UltimateCleanUp from GitHub: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "    Download the full UltimateCleanUp folder locally if running offline." -ForegroundColor Yellow
+        exit 1
+    }
 }
 
 # Default behavior: If no parameters are specified, default to ListTasks (CLI mode)
@@ -90,8 +117,8 @@ $isAdmin = $currentUser.IsInRole([Security.Principal.WindowsBuiltInRole]::Admini
 
 if (-not $isAdmin) {
     # Request UAC Elevation
-    if ($PSCommandPath) {
-        $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    if ($LauncherPath -and (Test-Path -LiteralPath $LauncherPath -PathType Leaf)) {
+        $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$LauncherPath`""
     } else {
         $arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; iex (irm 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Clean%20Up%20Tools/UltimateCleanUp/Start-UltimateCleanUp.ps1')`""
     }
@@ -239,8 +266,8 @@ if ($NoGui) {
 # Enforce STA ApartmentState for WPF UI rendering (only if GUI mode is active)
 if (-not $NoGui -and [System.Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {
     Write-Verbose "Thread is not STA. Relaunching GUI in a new STA process..."
-    if ($PSCommandPath) {
-        $arguments = "-NoProfile -ExecutionPolicy Bypass -Sta -File `"$PSCommandPath`""
+    if ($LauncherPath -and (Test-Path -LiteralPath $LauncherPath -PathType Leaf)) {
+        $arguments = "-NoProfile -ExecutionPolicy Bypass -Sta -File `"$LauncherPath`""
     } else {
         $arguments = "-NoProfile -ExecutionPolicy Bypass -Sta -Command `"[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; iex (irm 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Clean%20Up%20Tools/UltimateCleanUp/Start-UltimateCleanUp.ps1')`""
     }
@@ -876,7 +903,7 @@ function Initialize-StandardGuiWindow {
 # Load the XML XAML into WPF Window object
 $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
-Initialize-StandardGuiWindow -Window $window -ScriptRoot $PSScriptRoot
+Initialize-StandardGuiWindow -Window $window -ScriptRoot $Script:WorkspaceRoot
 
 # Map XAML named controls to PowerShell script-scoped variables automatically
 $xaml.SelectNodes("//*[@Name]") | ForEach-Object {

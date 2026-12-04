@@ -37,6 +37,11 @@ The script provides color-coded console output and writes to a local log file at
 
 ## Fast Execute
 
-> [!WARNING]
-> **N/A - Datto RMM Component:**
-> This script relies on Datto environment variables and cannot be run locally. You must package this script into a Datto RMM Component to execute it on target endpoints.
+> [!NOTE]
+> Requires an elevated (Administrator) PowerShell session on an endpoint with the Datto RMM (CentraStage) agent installed.
+
+> [!TIP]
+> **Full Transparent GitHub Command:**
+> ```powershell
+> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Datto/TogglePrivacyMode/TogglePrivacyMode.ps1")
+> ```

@@ -41,12 +41,12 @@ The utility automates the entire lifecycle: image selection with thumbnail previ
    - Configure **Publisher** (e.g. `Corporate IT`) and **Version** (e.g. `1.0.0`).
    - Keep both **New Microsoft Teams** and **Classic Microsoft Teams** selected.
    - Choose **Deployment Context**: **Smart Auto-Detect (Recommended)**.
-   - Verify the **Log Directory** (`C:\Log\<AppName>`) and choose an **Output Directory**.
+   - Verify the **Log Directory** (`C:\Logs\<AppName>`) and choose an **Output Directory**.
 3. Click **➕ Add Images...** to select corporate background files (`.png`, `.jpg`, `.jpeg`).
    - Review thumbnail preview, image resolution, and aspect ratio.
-4. Click **🚀 Build .intunewin Package**.
-5. The packager stages the files, generates `Install-TeamsBackgrounds.ps1`, `Uninstall-TeamsBackgrounds.ps1`, and `Detect-TeamsBackgrounds.ps1`, compiles the `.intunewin` bundle, and switches to the **📋 Intune Deployment Details** tab.
-6. Check your output folder for:
+4. Click **Build .intunewin Package**.
+5. The packager stages the files, generates `Install-TeamsBackgrounds.ps1`, `Uninstall-TeamsBackgrounds.ps1`, and `Detect-TeamsBackgrounds.ps1`, compiles the `.intunewin` bundle, and outputs all generated artifact paths to the **Build Console**.
+6. Check your output folder (or click **Open Output Folder**) for:
    - `<YourAppName>.intunewin`
    - `Detect-TeamsBackgrounds.ps1`
    - `Intune_Configuration_Guide.txt`
@@ -109,11 +109,12 @@ All generated scripts and the packager tool include enterprise-grade logging out
 
 ## Fast Execute
 
-> [!WARNING]
-> **Bundled Package Notice:**
-> This tool is a multi-file WPF application package (`TeamsBackgroundPackager.ps1`, `Start-Gui.bat`, `tools/IntuneWinAppUtil.exe`) and cannot be executed in-memory via `irm | iex`. Please download or clone the repository locally before executing.
-
 > [!TIP]
+> **Full Transparent GitHub Command:**
+> ```powershell
+> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Intune/TeamsBackground/TeamsBackgroundPackager.ps1")
+> ```
+>
 > **Run locally in PowerShell (as Administrator):**
 > Double-click `Start-Gui.bat` or run from an elevated console:
 > ```powershell

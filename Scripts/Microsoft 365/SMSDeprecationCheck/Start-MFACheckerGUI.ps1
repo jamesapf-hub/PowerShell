@@ -10,15 +10,25 @@
 #>
 
 # ==========================================
-# 1. IN-MEMORY EXECUTION SAFETY GUARD & STA CHECK
+# 1. STA CHECK (Supports Local & In-Memory irm | iex)
 # ==========================================
-if ($PSScriptRoot -match "^iex") {
-    Write-Error "CRITICAL SAFETY ERROR: This packaged script relies on WPF GUI components and local modules. In-memory execution via 'iex' is disabled. Please download and extract the package folder, then run locally via:`n`npowershell.exe -ExecutionPolicy Bypass -File .\Start-MFACheckerGUI.ps1"
-    exit 1
-}
-
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
-    $scriptPath = if ($PSScriptRoot) { Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name } else { $PSCommandPath }
+    $scriptPath = if ($PSScriptRoot -and $MyInvocation.MyCommand.Name) {
+        Join-Path $PSScriptRoot $MyInvocation.MyCommand.Name
+    } elseif ($PSCommandPath) {
+        $PSCommandPath
+    } else {
+        $null
+    }
+    if (-not $scriptPath -or -not (Test-Path -Path $scriptPath -PathType Leaf)) {
+        [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+        $cacheRoot = Join-Path -Path $env:LOCALAPPDATA -ChildPath 'MFACheckerGUI'
+        if (-not (Test-Path -Path $cacheRoot)) {
+            $null = New-Item -Path $cacheRoot -ItemType Directory -Force
+        }
+        $scriptPath = Join-Path -Path $cacheRoot -ChildPath 'Start-MFACheckerGUI.ps1'
+        Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SMSDeprecationCheck/Start-MFACheckerGUI.ps1' -OutFile $scriptPath -UseBasicParsing -ErrorAction Stop
+    }
     Start-Process powershell.exe -ArgumentList "-STA -ExecutionPolicy Bypass -NoProfile -File `"$scriptPath`""
     exit
 }
