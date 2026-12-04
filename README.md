@@ -45,6 +45,7 @@ Welcome to your central repository for all PowerShell scripts. This repository i
         *   [Scripts/Microsoft 365/UserLicenceCheck/Console.ps1](Scripts/Microsoft%20365/UserLicenceCheck/Console.ps1) - Exports licensed M365 users alongside last interactive and non-interactive Entra sign-in dates.
     *   **Networking**
         *   [Scripts/Networking/PSDiscovery/Get-SwitchPortInfo.ps1](Scripts/Networking/PSDiscovery/Get-SwitchPortInfo.ps1) - Captures and parses live CDP/LLDP Ethernet frames to identify connected switch name, port, and VLAN.
+        *   [Scripts/Networking/Test-Mtu/Test-Mtu.ps1](Scripts/Networking/Test-Mtu/Test-Mtu.ps1) - Standalone WPF GUI utility to discover exact Path MTU, detect HTTPS PMTUD blackholes, and safely benchmark/apply optimal adapter MTU.
     *   **Sample**
         *   [Scripts/Sample/SampleScript.ps1](Scripts/Sample/SampleScript.ps1) - Reference script demonstrating repository comment-based help, `Logging.psm1` integration, and error handling.
     *   **Software**

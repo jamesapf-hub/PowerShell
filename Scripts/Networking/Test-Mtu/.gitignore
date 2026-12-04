@@ -1,0 +1,5 @@
+Output/
+*.intunewin
+Logs/
+*.log
+*.csv

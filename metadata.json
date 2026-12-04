@@ -1,6 +1,6 @@
 {
   "repository": "PowerShell",
-  "generatedAt": "2026-12-04T08:38:04.110Z",
+  "generatedAt": "2026-12-04T19:46:32.278Z",
   "folders": {
     "docs": {
       "name": "docs",
@@ -196,7 +196,7 @@
       "title": "Scripts",
       "path": "Scripts",
       "desc": "PowerShell automation and scripts for Scripts: Get Azure VM Details, Adobe Orphan Installer Patch Cleaner, Windows Update Cache Cleanup, Remove Old User Profiles, and more.",
-      "lastUpdated": "2026-12-04T08:33:15Z",
+      "lastUpdated": "2026-12-04T08:44:05Z",
       "childCount": 10,
       "isGuideOrPackage": false
     },
@@ -637,7 +637,7 @@
       "title": "Microsoft 365 Shared Mailbox Access Viewer",
       "path": "Scripts/Microsoft 365/SharedMailboxAccessViewer",
       "desc": "The Microsoft 365 Shared Mailbox Access Viewer is a read-only desktop WPF GUI auditing tool for IT administrators and Managed Service Providers (MSPs). It inspects Exchange Online Shared Mailbox (and optional delegated User Mailbox) permissions across single users, custom user selections, all disabled user accounts, or the entire tenant.",
-      "lastUpdated": "2026-12-04T08:33:15Z",
+      "lastUpdated": "2026-12-04T08:44:05Z",
       "childCount": 1,
       "isGuideOrPackage": true
     },
@@ -646,7 +646,7 @@
       "title": "Microsoft 365 Shared Mailbox Access Viewer",
       "path": "Scripts/Microsoft 365/SharedMailboxAccessViewer",
       "desc": "The Microsoft 365 Shared Mailbox Access Viewer is a read-only desktop WPF GUI auditing tool for IT administrators and Managed Service Providers (MSPs). It inspects Exchange Online Shared Mailbox (and optional delegated User Mailbox) permissions across single users, custom user selections, all disabled user accounts, or the entire tenant.",
-      "lastUpdated": "2026-12-04T08:33:15Z",
+      "lastUpdated": "2026-12-04T08:44:05Z",
       "childCount": 1,
       "isGuideOrPackage": true
     },
@@ -745,7 +745,7 @@
       "title": "Microsoft 365",
       "path": "Scripts/Microsoft 365",
       "desc": "Exchange Online, Entra ID, licensing checks, and general tenant automation scripts.",
-      "lastUpdated": "2026-12-04T08:33:15Z",
+      "lastUpdated": "2026-12-04T08:44:05Z",
       "childCount": 5,
       "isGuideOrPackage": false
     },
@@ -754,7 +754,7 @@
       "title": "Microsoft 365",
       "path": "Scripts/Microsoft 365",
       "desc": "Exchange Online, Entra ID, licensing checks, and general tenant automation scripts.",
-      "lastUpdated": "2026-12-04T08:33:15Z",
+      "lastUpdated": "2026-12-04T08:44:05Z",
       "childCount": 5,
       "isGuideOrPackage": false
     },
@@ -776,13 +776,31 @@
       "childCount": 3,
       "isGuideOrPackage": true
     },
+    "scripts/networking/test-mtu": {
+      "name": "Test-Mtu",
+      "title": "Path MTU Diagnostic Tool",
+      "path": "Scripts/Networking/Test-Mtu",
+      "desc": "Standalone single-file WPF PowerShell GUI utility to diagnose Path MTU mismatches, detect silent HTTPS PMTUD blackholes (such as fast.com stalling while smaller sites load), and safely benchmark/apply optimal adapter MTU settings.",
+      "lastUpdated": "2026-12-04T19:43:31.028Z",
+      "childCount": 1,
+      "isGuideOrPackage": true
+    },
+    "test-mtu": {
+      "name": "Test-Mtu",
+      "title": "Path MTU Diagnostic Tool",
+      "path": "Scripts/Networking/Test-Mtu",
+      "desc": "Standalone single-file WPF PowerShell GUI utility to diagnose Path MTU mismatches, detect silent HTTPS PMTUD blackholes (such as fast.com stalling while smaller sites load), and safely benchmark/apply optimal adapter MTU settings.",
+      "lastUpdated": "2026-12-04T19:43:31.028Z",
+      "childCount": 1,
+      "isGuideOrPackage": true
+    },
     "scripts/networking": {
       "name": "Networking",
       "title": "Networking",
       "path": "Scripts/Networking",
       "desc": "IP/subnet scanners, DNS resolvers, traceroutes, and network diagnostics tools.",
       "lastUpdated": "2026-12-04T08:13:15Z",
-      "childCount": 1,
+      "childCount": 2,
       "isGuideOrPackage": false
     },
     "networking": {
@@ -791,7 +809,7 @@
       "path": "Scripts/Networking",
       "desc": "IP/subnet scanners, DNS resolvers, traceroutes, and network diagnostics tools.",
       "lastUpdated": "2026-12-04T08:13:15Z",
-      "childCount": 1,
+      "childCount": 2,
       "isGuideOrPackage": false
     },
     "scripts/sample": {
