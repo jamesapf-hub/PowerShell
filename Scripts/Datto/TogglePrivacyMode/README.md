@@ -37,11 +37,16 @@ The script provides color-coded console output and writes to a local log file at
 
 ## Fast Execute
 
-> [!NOTE]
-> Requires an elevated (Administrator) PowerShell session on an endpoint with the Datto RMM (CentraStage) agent installed.
-
 > [!TIP]
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/DATPRV1 | iex
+> ```
+>
 > **Full Transparent GitHub Command:**
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Datto/TogglePrivacyMode/TogglePrivacyMode.ps1")
 > ```
+
+> [!NOTE]
+> Requires an elevated (Administrator) PowerShell session on an endpoint with the Datto RMM (CentraStage) agent installed.

@@ -166,8 +166,8 @@ try {
     @($csvHeader, $csvRow) | Out-File -FilePath $localCsvPath -Encoding ascii -Force
     Write-AutopilotLog -Message "Saved local Autopilot CSV backup to: $localCsvPath"
 
-    # 5. Upload Hardware Hash to phnx.it Cloud Endpoint
-    Write-Host "[*] Uploading Hardware Hash to phnx.it cloud drop..." -ForegroundColor Cyan
+    # 5. Upload Hardware Hash to helper.pheneox.net Cloud Endpoint
+    Write-Host "[*] Uploading Hardware Hash to Pheneox Helper cloud drop..." -ForegroundColor Cyan
 
     $payloadObj = @{
         serialNumber = $serialNumber
@@ -181,25 +181,16 @@ try {
     }
     $jsonPayload = $payloadObj | ConvertTo-Json -Depth 3 -Compress
 
-    $endpoints = @(
-        "https://phnx.it/api/autopilot/upload",
-        "https://helper.pheneox.net/api/autopilot/upload"
-    )
-
+    $uploadUri = "https://helper.pheneox.net/api/autopilot/upload"
     $response = $null
     $lastErr = $null
 
-    foreach ($uri in $endpoints) {
-        try {
-            $response = Invoke-RestMethod -Uri $uri -Method Post -Body $jsonPayload -ContentType "application/json; charset=utf-8" -TimeoutSec 15 -ErrorAction Stop
-            if ($response -and $response.success) {
-                break
-            }
-        }
-        catch {
-            $lastErr = $_
-            Write-AutopilotLog -Message "Upload attempt to $uri failed: $($_.Exception.Message)" -Level "WARN"
-        }
+    try {
+        $response = Invoke-RestMethod -Uri $uploadUri -Method Post -Body $jsonPayload -ContentType "application/json; charset=utf-8" -TimeoutSec 15 -ErrorAction Stop
+    }
+    catch {
+        $lastErr = $_
+        Write-AutopilotLog -Message "Upload attempt to $uploadUri failed: $($_.Exception.Message)" -Level "WARN"
     }
 
     if (-not $response -or -not $response.success) {

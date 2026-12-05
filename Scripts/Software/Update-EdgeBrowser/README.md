@@ -25,7 +25,12 @@ Downloads the latest Microsoft Edge Enterprise x64 MSI package directly from Mic
 
 ## Fast Execute
 > [!TIP]
-> **Run Directly in PowerShell (as Administrator):**
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/UPEDGE1 | iex
+> ```
+>
+> **Full Transparent GitHub Command (Run as Administrator):**
 > You can download and execute this script instantly without saving the file locally:
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Software/Update-EdgeBrowser/Update-EdgeBrowser.ps1")

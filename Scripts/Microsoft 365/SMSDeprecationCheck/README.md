@@ -51,6 +51,11 @@ Dependencies: `Microsoft.Graph.Authentication` (or `Microsoft.Graph`), `ImportEx
 ## Fast Execute
 
 > [!TIP]
+> **Short Branded URL (phnx.it — PowerShell 7 `pwsh.exe` recommended):**
+> ```powershell
+> irm https://phnx.it/MFACHK1 | iex
+> ```
+>
 > **Full Transparent GitHub Command (PowerShell 7 `pwsh.exe` recommended):**
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/SMSDeprecationCheck/Start-MFACheckerGUI.ps1")

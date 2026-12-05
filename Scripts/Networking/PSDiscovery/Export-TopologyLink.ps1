@@ -69,8 +69,26 @@ function Export-TopologyLink {
             $Bytes = [System.Text.Encoding]::UTF8.GetBytes($DslString)
             $Base64 = [System.Convert]::ToBase64String($Bytes)
 
-            # 4. Generate the URL
-            $Url = "https://helper.pheneox.net/network-topology#dsl=$Base64"
+            # 4. Generate the URL (and optionally mint a 24h phnx.it short URL)
+            $LongUrl = "https://helper.pheneox.net/network-topology?dsl=$Base64"
+            $Url = $LongUrl
+            try {
+                if ($LongUrl.Length -le 2048) {
+                    $ShortBody = @{
+                        targetUrl  = $LongUrl
+                        lifespan   = "24h"
+                        title      = "PSDiscovery Network Topology"
+                        sourceSite = "PSDiscovery"
+                    } | ConvertTo-Json -Compress
+                    $ShortResp = Invoke-RestMethod -Uri "https://helper.pheneox.net/api/shortener/create" -Method Post -Body $ShortBody -ContentType "application/json; charset=utf-8" -TimeoutSec 5 -ErrorAction Stop
+                    if ($ShortResp -and $ShortResp.shortUrl) {
+                        $Url = $ShortResp.shortUrl
+                    }
+                }
+            }
+            catch {
+                $Url = $LongUrl
+            }
             $Timestamp = Get-Date -Format "dd/MM/yy HH:mm:ss"
             "[$Timestamp] [INFO] Generated Network Topology deep link for $($Script:DeviceList.Count) device(s)." | Out-File -FilePath $LogFile -Append -Encoding utf8
             

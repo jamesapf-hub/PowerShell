@@ -21,7 +21,12 @@ Permissions: Local Administrator rights required (modifies Winlogon registry key
 
 ## Fast Execute
 > [!TIP]
-> **Run Directly in PowerShell (as Administrator):**
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/KSKSHL1 | iex
+> ```
+>
+> **Full Transparent GitHub Command (Run as Administrator):**
 > You can download and execute this script instantly without saving the file locally:
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Kiosk/Configure-KioskPerUserShell/Configure-KioskPerUserShell.ps1")

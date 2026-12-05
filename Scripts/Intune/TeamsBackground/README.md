@@ -110,6 +110,11 @@ All generated scripts and the packager tool include enterprise-grade logging out
 ## Fast Execute
 
 > [!TIP]
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/TEAMSGB | iex
+> ```
+>
 > **Full Transparent GitHub Command:**
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Intune/TeamsBackground/TeamsBackgroundPackager.ps1")

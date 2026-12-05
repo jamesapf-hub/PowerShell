@@ -652,9 +652,14 @@ if (-not (Test-Path -Path $readmePath)) {
     } else {
 @"
 > [!TIP]
+> **Short Branded URL (phnx.it):**
+> ````powershell
+> irm https://phnx.it/<CODE> | iex
+> ````
+>
 > **Full Transparent GitHub Command:**
 > ````powershell
-> iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/$Category/$ToolName/$ToolName.ps1")
+> irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/$Category/$ToolName/$ToolName.ps1" | iex
 > ````
 "@
     }

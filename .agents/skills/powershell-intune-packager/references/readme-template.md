@@ -27,6 +27,7 @@ if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
      > ```powershell
      > irm https://phnx.it/<CODE> | iex
      > ```
+     >
      > **Full Transparent GitHub Command:**
      > ```powershell
      > irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/<Category>/<ToolName>/<ToolName>.ps1" | iex

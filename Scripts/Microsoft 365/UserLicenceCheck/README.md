@@ -96,6 +96,16 @@ To inspect specific user accounts, select the **User Directory** tab from the to
 
 ## Fast Execute
 > [!TIP]
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/LICCHK1 | iex
+> ```
+>
+> **Full Transparent GitHub Command:**
+> ```powershell
+> irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Microsoft%20365/UserLicenceCheck/Console.ps1" | iex
+> ```
+>
 > **Run Packaged Bundle Locally in PowerShell:**
 > Because this console relies on local relative files (`LicensePrices.csv`, `LicencedUsersSigninDate.ps1`), download and extract the package folder, then execute locally (or use `LaunchConsole.bat`):
 > ```powershell

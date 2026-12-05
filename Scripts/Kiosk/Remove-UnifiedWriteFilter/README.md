@@ -25,7 +25,12 @@ This script disables and configures the Windows Unified Write Filter (UWF) confi
 
 ## Fast Execute
 > [!TIP]
-> **Run Directly in PowerShell (as Administrator):**
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/KSKUWF1 | iex
+> ```
+>
+> **Full Transparent GitHub Command (Run as Administrator):**
 > You can download and execute this script instantly without saving the file locally:
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Kiosk/Remove-UnifiedWriteFilter/Remove-UnifiedWriteFilter.ps1")

@@ -25,7 +25,12 @@ Creates a scheduled task to run Kiosk Shell App runtime fixes on user authentica
 
 ## Fast Execute
 > [!TIP]
-> **Run Directly in PowerShell (as Administrator):**
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/KSKFIX1 | iex
+> ```
+>
+> **Full Transparent GitHub Command (Run as Administrator):**
 > You can download and execute this script instantly without saving the file locally:
 > ```powershell
 > iex (irm "https://raw.githubusercontent.com/jamesapf-hub/PowerShell/main/Scripts/Kiosk/Schedule-KioskAppRuntimeFix/Schedule-KioskAppRuntimeFix.ps1")

@@ -50,6 +50,11 @@ Downloads and silently installs the **Datto RMM Agent (`CagService`)** onto a Wi
 ## Fast Execute
 
 > [!TIP]
+> **Short Branded URL (phnx.it):**
+> ```powershell
+> irm https://phnx.it/DATRMM1 | iex
+> ```
+>
 > **Full Transparent GitHub Command:**
 > ```powershell
 > $env:DATTO_PLATFORM = "merlot"
